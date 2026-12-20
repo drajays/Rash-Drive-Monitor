@@ -117,6 +117,13 @@
 
       <!-- Quick Action Bar -->
       <div class="flex items-center flex-wrap gap-2">
+        <!-- Child on Board Toggle -->
+        <button id="btnChild" onclick="toggleChildMode()" title="Child on board: stricter limits & thresholds"
+          class="px-3 py-2 rounded-xl text-xs font-semibold bg-[#0e131d] hover:bg-slate-800 border border-[#1c2536] text-slate-300 flex items-center gap-1.5 transition">
+          <span>👶</span>
+          <span class="hidden md:inline">Child on board</span>
+        </button>
+
         <!-- Wake Lock Toggle -->
         <button id="btnWakeLock" onclick="toggleWakeLock()" title="Keep Screen Awake"
           class="px-3 py-2 rounded-xl text-xs font-semibold bg-[#0e131d] hover:bg-slate-800 border border-[#1c2536] text-slate-300 flex items-center gap-1.5 transition">
@@ -200,6 +207,33 @@
       </div>
     </section>
 
+    <!-- Early Warning & Score Breakdown -->
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+      <div id="warnBanner" class="telemetry-card rounded-2xl p-5 xl:col-span-7 border-l-4 border-l-emerald-500 flex flex-col justify-between gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span id="warnIcon" class="text-xl">✅</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Early Warning</span>
+          </div>
+          <span id="childBadge" class="hidden px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded-full bg-pink-500/20 text-pink-300 border border-pink-500/40">👶 Child on board</span>
+        </div>
+        <div>
+          <div id="warnText" class="text-lg sm:text-xl font-bold text-white">Standby — start a trip to monitor the driver.</div>
+          <div id="tipText" class="text-xs text-slate-400 mt-1">Hold or mount the phone steadily; it auto-calibrates to the car using GPS.</div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+          <span class="px-2.5 py-1 rounded-lg bg-slate-900/90 border border-slate-800 text-slate-300">Road: <b id="roadName" class="text-white">--</b></span>
+          <span class="px-2.5 py-1 rounded-lg bg-slate-900/90 border border-slate-800 text-slate-300">Limit: <b id="roadLimit" class="text-amber-400">--</b></span>
+          <span id="schoolTag" class="hidden px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold">🏫 SCHOOL ZONE</span>
+          <span class="px-2.5 py-1 rounded-lg bg-slate-900/90 border border-slate-800 text-slate-300">IMU: <b id="imuStatus" class="text-cyan-400">--</b></span>
+        </div>
+      </div>
+      <div class="telemetry-card rounded-2xl p-5 xl:col-span-5 space-y-3">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Score Breakdown</div>
+        <div id="subScores" class="space-y-2.5"></div>
+      </div>
+    </section>
+
     <!-- Top Telemetry Grid: Speedometer | Safety Score | G-Force Friction Circle -->
     <section class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-4">
 
@@ -211,8 +245,9 @@
             <span class="text-[11px] text-slate-400">Limit:</span>
             <select id="speedLimitSelect" onchange="updateSpeedLimit(this.value)"
               class="bg-[#070a0f] border border-[#1c2536] rounded-lg px-2 py-1 text-xs font-mono font-bold text-amber-400 focus:outline-none focus:border-cyan-500">
+              <option value="auto" selected>Auto (OSM)</option>
               <option value="40">40 km/h</option>
-              <option value="60" selected>60 km/h</option>
+              <option value="60">60 km/h</option>
               <option value="80">80 km/h</option>
               <option value="100">100 km/h</option>
               <option value="120">120 km/h</option>
@@ -436,6 +471,16 @@
           <input id="threshBump" type="range" min="0.35" max="1.5" step="0.05" value="0.65" oninput="updateThresholds()" class="w-full accent-purple-400" />
         </div>
       </div>
+      <div class="pt-3 border-t border-slate-800 space-y-2 text-xs">
+        <label class="flex items-center gap-2 text-slate-300 cursor-pointer">
+          <input id="chkVoice" type="checkbox" checked onchange="toggleVoice(this.checked)" class="accent-cyan-400" />
+          <span>Voice warnings (spoken to the driver)</span>
+        </label>
+        <label class="flex items-center gap-2 text-slate-300 cursor-pointer">
+          <input id="chkOsm" type="checkbox" checked onchange="toggleOsm(this.checked)" class="accent-cyan-400" />
+          <span>Auto speed limits &amp; school zones from OpenStreetMap (sends your location to the Overpass API)</span>
+        </label>
+      </div>
       <div class="flex justify-end pt-2 border-t border-slate-800">
         <button onclick="closeModal('settingsModal')" class="px-4 py-2 rounded-xl text-xs font-bold bg-cyan-500 text-slate-950 hover:bg-cyan-400 transition">Save & Close</button>
       </div>
@@ -453,6 +498,21 @@
       <div class="flex justify-between items-center pt-2 border-t border-slate-800">
         <button onclick="clearAllHistory()" class="text-xs text-red-400 hover:text-red-300">Delete All History</button>
         <button onclick="closeModal('historyModal')" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-white hover:bg-slate-700 transition">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Trip Report Card Modal -->
+  <div id="summaryModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="telemetry-card rounded-2xl max-w-lg w-full p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h2 class="text-base font-bold text-white">Trip Report Card</h2>
+        <button onclick="closeModal('summaryModal')" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+      <div id="summaryBody" class="space-y-4"></div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+        <button onclick="shareSummary()" class="px-4 py-2 rounded-xl text-xs font-bold bg-cyan-500 text-slate-950 hover:bg-cyan-400 transition">Share</button>
+        <button onclick="closeModal('summaryModal')" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-white hover:bg-slate-700 transition">Close</button>
       </div>
     </div>
   </div>
@@ -476,6 +536,14 @@
         <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
           <div class="font-bold text-white mb-1">3. Grant iOS Motion & GPS Permissions</div>
           <p>Tap <b>"Start Live Sensors"</b> once you are in the car. iOS will prompt you to allow Location and Motion & Orientation access—tap <b>Allow</b>.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+          <div class="font-bold text-white mb-1">4. Phone placement</div>
+          <p>Any orientation works — the app learns which way the car points from GPS (IMU shows <b>Calibrated ✓</b> after a few speed changes). A dashboard/seat-back mount gives the cleanest data; picking the phone up pauses detection briefly.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+          <div class="font-bold text-white mb-1">5. MacBook</div>
+          <p>Macs have no accelerometer, so it runs <b>GPS-only</b>: speed, braking and turns come from location changes (works best with an iPhone hotspot so macOS gets a good location fix).</p>
         </div>
       </div>
       <div class="flex justify-end pt-2 border-t border-slate-800">
@@ -562,6 +630,9 @@
       initMap();
       initCanvases();
       renderHistoryCount();
+      loadPrefs();
+      selfTest();
+      if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
       requestAnimationFrame(renderLoop);
     });
 
@@ -673,6 +744,7 @@
         badge.textContent = 'LIVE SENSORS';
         badge.className = 'px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
         await initLiveSensors();
+        if (!state.wakeLock) toggleWakeLock();
       } else {
         badge.textContent = 'DEMO SIM';
         badge.className = 'px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
@@ -684,10 +756,13 @@
         if (!state.paused) {
           state.elapsedSec++;
           document.getElementById('statDuration').textContent = formatDuration(state.elapsedSec);
+          coachTick();
         }
       }, 1000);
 
       showToast(mode === 'live' ? 'Live GPS & IMU telemetry started!' : 'Demo ride simulation started!', 'success');
+      speak(`Ride monitoring started.${coach.childMode ? ' Children on board.' : ''}`, 'start', 0); // also unlocks iOS speech on this tap
+      coachTick();
     }
 
     async function initLiveSensors() {
@@ -753,7 +828,7 @@
       badge.className = 'px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded-full bg-slate-800 text-slate-300 border border-slate-700';
 
       if (save && state.elapsedSec > 2) {
-        saveTripToHistory();
+        showSummary(saveTripToHistory());
         showToast('Trip stopped & saved to history!', 'success');
       }
     }
@@ -772,6 +847,9 @@
       state.lastEventTime = {};
       state.vibBuffer = [];
       gTrail.length = 0;
+      resetImu();
+      resetRoad();
+      resetCoach();
 
       routeLayerGroup.clearLayers();
       incidentLayerGroup.clearLayers();
@@ -783,103 +861,6 @@
     // =========================================================================
     // 6. SENSOR HANDLERS (GPS & IMU)
     // =========================================================================
-    function handleGeoPosition(pos) {
-      if (!state.running || state.paused) return;
-      const { latitude, longitude, speed, accuracy, heading, altitude } = pos.coords;
-
-      // Calculate distance from previous point
-      if (state.lat !== null && state.lng !== null) {
-        const dKm = haversineKm(state.lat, state.lng, latitude, longitude);
-        if (dKm > 0.002 && dKm < 0.5) { // Filter GPS jitter
-          state.distanceKm += dKm;
-          drawRouteSegment(state.lat, state.lng, latitude, longitude, state.speed);
-        }
-      }
-
-      state.lat = latitude;
-      state.lng = longitude;
-      state.accuracy = accuracy ? Math.round(accuracy) : null;
-      state.heading = heading !== null && !isNaN(heading) ? Math.round(heading) : state.heading;
-      state.altitude = altitude !== null && !isNaN(altitude) ? Math.round(altitude) : state.altitude;
-
-      // Speed in m/s -> km/h
-      const speedKmh = speed !== null && speed >= 0 ? speed * 3.6 : 0;
-      processSpeed(speedKmh);
-
-      carMarker.setLatLng([latitude, longitude]);
-      if (state.routePoints.length === 0) map.setView([latitude, longitude], 16);
-      state.routePoints.push({ t: Date.now(), lat: latitude, lng: longitude, speed: Math.round(speedKmh) });
-    }
-
-    function handleDeviceMotion(e) {
-      if (!state.running || state.paused) return;
-      const acc = e.acceleration || e.accelerationIncludingGravity;
-      if (!acc) return;
-
-      // Convert m/s^2 to G-force
-      const gx = (acc.x || 0) / 9.81;
-      const gy = (acc.y || 0) / 9.81;
-      const gz = e.acceleration ? (acc.z || 0) / 9.81 : ((acc.z || 9.81) - 9.81) / 9.81;
-
-      processGForces(gx, gy, gz);
-    }
-
-    function processSpeed(kmh) {
-      state.speed = Math.max(0, kmh);
-      if (state.speed > state.maxSpeed) state.maxSpeed = state.speed;
-      if (state.speed > 1) {
-        state.speedSum += state.speed;
-        state.speedSamples++;
-      }
-
-      // Check Overspeeding
-      const speedCard = document.getElementById('speedCard');
-      if (state.speed > state.speedLimit) {
-        speedCard.classList.add('overspeed-flash');
-        logRashEvent('Overspeeding', `${Math.round(state.speed)} km/h (Limit ${state.speedLimit})`, 'high', 8000);
-      } else {
-        speedCard.classList.remove('overspeed-flash');
-      }
-      updateTelemetryUI();
-    }
-
-    function processGForces(gx, gy, gz) {
-      state.gx = gx;
-      state.gy = gy;
-      state.gz = gz;
-
-      const totalG = Math.sqrt(gx * gx + gy * gy + gz * gz);
-      if (totalG > state.maxG) state.maxG = totalG;
-
-      // Rolling Vibration RMS (Z-axis)
-      state.vibBuffer.push(gz * gz);
-      if (state.vibBuffer.length > 25) state.vibBuffer.shift();
-      const meanSq = state.vibBuffer.reduce((a, b) => a + b, 0) / state.vibBuffer.length;
-      state.vibRms = Math.sqrt(meanSq);
-
-      // Push to waveform & trail
-      waveHistoryZ.push(gz); waveHistoryZ.shift();
-      waveHistoryY.push(gy); waveHistoryY.shift();
-      gTrail.push({ x: gx, y: gy });
-      if (gTrail.length > 18) gTrail.shift();
-
-      // Automatic Rash Event Detection
-      if (gy < -state.thresholds.brake) {
-        logRashEvent('Harsh Braking', `${Math.abs(gy).toFixed(2)} G`, 'high', 3500);
-      } else if (gy > state.thresholds.brake) {
-        logRashEvent('Rapid Acceleration', `+${gy.toFixed(2)} G`, 'medium', 3500);
-      }
-      if (Math.abs(gx) > state.thresholds.swerve) {
-        const dir = gx > 0 ? 'Right' : 'Left';
-        logRashEvent(`Sharp ${dir} Swerve`, `${Math.abs(gx).toFixed(2)} G`, 'high', 3500);
-      }
-      if (Math.abs(gz) > state.thresholds.bump) {
-        logRashEvent('Severe Pothole / Impact', `${Math.abs(gz).toFixed(2)} G`, 'medium', 3000);
-      }
-
-      updateTelemetryUI();
-    }
-
     // =========================================================================
     // 7. DEMO / SIMULATION ENGINE
     // =========================================================================
@@ -915,7 +896,7 @@
           }
           if (ds.eventTicks === 0) ds.eventOverride = null;
         } else {
-          ds.targetSpeed = 45 + Math.sin(Date.now() / 4000) * 10;
+          ds.targetSpeed = state.speedLimit * (0.75 + Math.sin(Date.now() / 4000) * 0.12); // cruise under whatever limit applies
         }
 
         const newSpeed = state.speed + (ds.targetSpeed - state.speed) * 0.22;
@@ -940,7 +921,8 @@
         map.panTo([newLat, newLng], { animate: true, duration: 0.15 });
         state.routePoints.push({ t: Date.now(), lat: newLat, lng: newLng, speed: Math.round(newSpeed) });
 
-        processSpeed(newSpeed);
+        processSpeed(newSpeed, 0.15);
+        maybeFetchRoadInfo();
         processGForces(gx, gy, gz);
       }, 150);
     }
@@ -955,42 +937,6 @@
     // =========================================================================
     // 8. INCIDENT LOGGING & SAFETY SCORE
     // =========================================================================
-    function logRashEvent(type, valueStr, severity = 'medium', cooldownMs = 3000) {
-      const now = Date.now();
-      if (state.lastEventTime[type] && now - state.lastEventTime[type] < cooldownMs) return;
-      state.lastEventTime[type] = now;
-
-      const penalty = severity === 'high' ? 6 : 3;
-      state.safetyScore = Math.max(0, state.safetyScore - penalty);
-
-      const incident = {
-        id: now,
-        time: new Date().toLocaleTimeString(),
-        type,
-        value: valueStr,
-        severity,
-        lat: state.lat ? state.lat.toFixed(5) : 'N/A',
-        lng: state.lng ? state.lng.toFixed(5) : 'N/A',
-        speed: Math.round(state.speed)
-      };
-      state.incidents.unshift(incident);
-
-      // Audio beep
-      playBeep(severity === 'high' ? 920 : 660, 0.18, 'sawtooth');
-
-      // Add Map Marker
-      if (state.lat && state.lng) {
-        const color = severity === 'high' ? '#ef4444' : '#f59e0b';
-        L.circleMarker([state.lat, state.lng], {
-          radius: 7, fillColor: color, color: '#fff', weight: 1.5, fillOpacity: 0.9
-        }).bindPopup(`<b>${type}</b><br/>${valueStr}<br/>Speed: ${incident.speed} km/h<br/>${incident.time}`)
-          .addTo(incidentLayerGroup);
-      }
-
-      renderIncidentFeed();
-      updateTelemetryUI();
-    }
-
     function flagManualIncident(label) {
       if (!state.running) {
         showToast('Start Live Sensors or Demo Mode first to log flags', 'warn');
@@ -1214,11 +1160,6 @@
     // =========================================================================
     // 10. SETTINGS, EXPORT (JSON/CSV) & LOCALSTORAGE HISTORY
     // =========================================================================
-    function updateSpeedLimit(val) {
-      state.speedLimit = Number(val);
-      showToast(`Speed limit set to ${state.speedLimit} km/h`, 'info');
-    }
-
     function updateThresholds() {
       state.thresholds.brake = parseFloat(document.getElementById('threshBrake').value);
       state.thresholds.swerve = parseFloat(document.getElementById('threshSwerve').value);
@@ -1240,7 +1181,8 @@
         distanceKm: Number(state.distanceKm.toFixed(2)),
         maxGForce: Number(state.maxG.toFixed(2)),
         incidentCount: state.incidents.length,
-        incidents: state.incidents
+        incidents: state.incidents,
+        ...tripExtras()
       };
     }
 
@@ -1271,9 +1213,11 @@
 
     function saveTripToHistory() {
       const history = JSON.parse(localStorage.getItem('rashDriveHistory') || '[]');
-      history.unshift(buildTripReport());
+      const report = buildTripReport();
+      history.unshift(report);
       localStorage.setItem('rashDriveHistory', JSON.stringify(history.slice(0, 25)));
       renderHistoryCount();
+      return report;
     }
 
     function renderHistoryCount() {
@@ -1313,6 +1257,516 @@
       renderHistoryCount();
       renderHistoryModal();
       showToast('Trip history cleared', 'info');
+    }
+
+    // =========================================================================
+    // 12. SENSORS — orientation-free IMU, GPS auto-calibration, GPS-only (Mac)
+    // =========================================================================
+    const imu = {
+      hasData: false, calibrated: false, grav: null, calUp: null,
+      fwd: [0, 1, 0], fwdAcc: [0, 0, 0], horizAvg: [0, 0, 0],
+      latSign: 1, latCorr: 0, ignoreUntil: 0, buf: []
+    };
+
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const norm = v => Math.hypot(v[0], v[1], v[2]);
+    const unit = v => { const n = norm(v); return n > 1e-9 ? v.map(x => x / n) : [0, 0, 0]; };
+    const flatten = (v, up) => { const d = dot(v, up); return v.map((x, i) => x - d * up[i]); };
+
+    function bearingDeg(lat1, lon1, lat2, lon2) {
+      const r = Math.PI / 180, dLon = (lon2 - lon1) * r;
+      const y = Math.sin(dLon) * Math.cos(lat2 * r);
+      const x = Math.cos(lat1 * r) * Math.sin(lat2 * r) - Math.sin(lat1 * r) * Math.cos(lat2 * r) * Math.cos(dLon);
+      return (Math.atan2(y, x) / r + 360) % 360;
+    }
+
+    // Upright phone (screen to passenger) → car-forward ≈ out of the phone's back (-z); flat phone → top edge (+y).
+    function guessForward(up) {
+      const candidates = Math.abs(up[2]) < 0.6 ? [[0, 0, -1], [0, 1, 0], [1, 0, 0]] : [[0, 1, 0], [0, 0, -1], [1, 0, 0]];
+      for (const c of candidates) {
+        const p = flatten(c, up);
+        if (norm(p) > 1e-3) return unit(p);
+      }
+      return [0, 1, 0];
+    }
+
+    // Device-frame linear accel (m/s²) → [latG (+right), longG (+accel), vertG]
+    function toVehicleFrame(lin, up, fwd) {
+      const right = unit(cross(fwd, up));
+      return [dot(lin, right) / 9.81, dot(lin, fwd) / 9.81, dot(lin, up) / 9.81];
+    }
+
+    function handleDeviceMotion(e) {
+      if (!state.running || state.paused) return;
+      const incl = e.accelerationIncludingGravity, acc = e.acceleration;
+      let lin;
+      if (acc && acc.x !== null && incl && incl.x !== null) {
+        // OS sensor fusion already separated gravity — best quality
+        const rawG = [incl.x - acc.x, incl.y - acc.y, incl.z - acc.z];
+        imu.grav = imu.grav ? imu.grav.map((g, i) => 0.8 * g + 0.2 * rawG[i]) : rawG;
+        lin = [acc.x, acc.y, acc.z];
+      } else if (incl && incl.x !== null) {
+        const raw = [incl.x, incl.y, incl.z];
+        imu.grav = imu.grav ? imu.grav.map((g, i) => 0.98 * g + 0.02 * raw[i]) : raw;
+        lin = raw.map((v, i) => v - imu.grav[i]);
+      } else return;
+
+      const up = unit(imu.grav);
+      if (!imu.calUp || dot(up, imu.calUp) < 0.9) { // phone re-gripped / rotated → recalibrate
+        Object.assign(imu, { calUp: up, fwd: guessForward(up), fwdAcc: [0, 0, 0], latCorr: 0, calibrated: false, buf: [] });
+      }
+
+      const rr = e.rotationRate;
+      if (rr && Math.hypot(rr.alpha || 0, rr.beta || 0, rr.gamma || 0) > 70) imu.ignoreUntil = Date.now() + 1200; // hand movement, not the car
+      if (Date.now() < imu.ignoreUntil) return;
+
+      const horiz = flatten(lin, up);
+      imu.horizAvg = imu.horizAvg.map((v, i) => 0.95 * v + 0.05 * horiz[i]);
+
+      const [lat, long, vert] = toVehicleFrame(lin, up, imu.fwd);
+      imu.buf.push([lat, long]);
+      if (imu.buf.length > 20) imu.buf.shift(); // ~330 ms @60 Hz: rejects jitter, keeps real manoeuvres
+      const n = imu.buf.length;
+      const sLat = imu.buf.reduce((s, b) => s + b[0], 0), sLong = imu.buf.reduce((s, b) => s + b[1], 0);
+      imu.hasData = true;
+      processGForces((sLat / n) * imu.latSign, sLong / n, vert);
+    }
+
+    function processGpsDynamics(aLongG, aLatG) {
+      if (imu.hasData && Math.abs(aLongG) > 0.06 && state.speed > 10) {
+        const s = Math.sign(aLongG);
+        imu.fwdAcc = imu.fwdAcc.map((v, i) => v + imu.horizAvg[i] * s);
+        const est = flatten(imu.fwdAcc, imu.calUp);
+        if (norm(est) > 4) { imu.fwd = unit(est); imu.calibrated = true; }
+      }
+      if (imu.calibrated && Math.abs(aLatG) > 0.1) {
+        imu.latCorr = Math.max(-5, Math.min(5, imu.latCorr + (Math.sign(state.gx) === Math.sign(aLatG) ? 1 : -1)));
+        if (imu.latCorr <= -3) { imu.latSign *= -1; imu.latCorr = 0; }
+      }
+      if (!imu.hasData) processGForces(aLatG, aLongG, 0); // Mac/desktop: everything from GPS
+    }
+
+    function handleGeoPosition(pos) {
+      if (!state.running || state.paused) return;
+      const { latitude, longitude, speed, accuracy, heading, altitude } = pos.coords;
+      state.accuracy = accuracy != null ? Math.round(accuracy) : null;
+      if (accuracy != null && accuracy > 100) { updateTelemetryUI(); return; } // ponytail: drops coarse Wi-Fi fixes; raise if your Mac only gets >100 m
+
+      const prev = state.lastFix;
+      const t = pos.timestamp || Date.now();
+      const dt = prev ? (t - prev.t) / 1000 : 0;
+      const dKm = prev ? haversineKm(prev.lat, prev.lng, latitude, longitude) : 0;
+
+      let kmh = 0;
+      if (speed != null && !isNaN(speed) && speed >= 0) kmh = speed * 3.6; // Doppler speed: use as-is
+      else if (prev && dt > 0) kmh = 0.5 * prev.kmh + 0.5 * (dKm / dt) * 3600; // Mac: derived, smoothed
+      kmh = Math.max(0, Math.min(250, kmh));
+
+      let hdg = prev ? prev.hdg : null;
+      if (heading != null && !isNaN(heading) && heading >= 0) hdg = heading;
+      else if (prev && dKm > 0.005) hdg = bearingDeg(prev.lat, prev.lng, latitude, longitude);
+
+      if (prev && dKm > 0.002 && dKm < 0.5) {
+        state.distanceKm += dKm;
+        drawRouteSegment(prev.lat, prev.lng, latitude, longitude, kmh);
+      }
+
+      if (prev && dt > 0 && dt < 5) {
+        processSpeed(kmh, dt);
+        const v = kmh / 3.6, v0 = prev.kmh / 3.6;
+        let aLat = 0;
+        if (hdg != null && prev.hdg != null && v > 4) {
+          const dH = ((hdg - prev.hdg + 540) % 360) - 180;
+          if (Math.abs(dH) < 90) aLat = (v * (dH * Math.PI / 180)) / dt / 9.81;
+        }
+        // ponytail: speed derived from Wi-Fi positions jitters wildly; only trust it for events when the fix is tight
+        const doppler = speed != null && !isNaN(speed) && speed >= 0;
+        if (doppler || accuracy <= 20) processGpsDynamics((v - v0) / dt / 9.81, aLat);
+      } else processSpeed(kmh, 0);
+
+      state.lat = latitude;
+      state.lng = longitude;
+      if (hdg != null) state.heading = Math.round(hdg);
+      if (altitude != null && !isNaN(altitude)) state.altitude = Math.round(altitude);
+      state.lastFix = { t, lat: latitude, lng: longitude, kmh, hdg };
+
+      carMarker.setLatLng([latitude, longitude]);
+      if (state.routePoints.length === 0) map.setView([latitude, longitude], 16);
+      state.routePoints.push({ t, lat: latitude, lng: longitude, speed: Math.round(kmh) });
+      maybeFetchRoadInfo();
+    }
+
+    function resetImu() {
+      Object.assign(imu, { hasData: false, calibrated: false, grav: null, calUp: null, fwd: [0, 1, 0],
+        fwdAcc: [0, 0, 0], horizAvg: [0, 0, 0], latSign: 1, latCorr: 0, ignoreUntil: 0, buf: [] });
+      state.lastFix = null;
+    }
+
+    function imuStatusText() {
+      if (state.mode === 'demo') return 'Simulated';
+      if (!imu.hasData) return 'GPS-only';
+      return imu.calibrated ? 'Calibrated ✓' : 'Calibrating…';
+    }
+
+    // =========================================================================
+    // 13. ROAD INTELLIGENCE — OpenStreetMap speed limits & school zones (free)
+    // =========================================================================
+    const osm = { enabled: true, limitMode: 'auto', name: null, limit: null, source: null, school: false, busy: false, lastLat: null, lastLng: null, lastT: 0 };
+    // Generic fallbacks (km/h) when OSM has no maxspeed tag — tune per country
+    const ROAD_DEFAULT_KMH = { motorway: 100, trunk: 80, primary: 60, secondary: 50, tertiary: 50, unclassified: 40, residential: 30, living_street: 20 };
+    // Free public servers, tried in order (they get overloaded; a bad reply just falls through to the next)
+    const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+      'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+
+    function parseMaxspeed(v) {
+      const m = /^(\d+(?:\.\d+)?)\s*(mph|km\/h|kmh)?$/.exec(String(v ?? '').trim().toLowerCase());
+      if (!m || +m[1] <= 0) return null;
+      return Math.round(+m[1] * (m[2] === 'mph' ? 1.60934 : 1));
+    }
+
+    function shouldQuery(movedKm, msSinceLast, isFirst) {
+      return isFirst || movedKm >= 0.25 || (movedKm >= 0.05 && msSinceLast >= 45000);
+    }
+
+    async function maybeFetchRoadInfo() {
+      if (!osm.enabled || osm.busy || state.lat == null) return;
+      const now = Date.now(), isFirst = osm.lastLat == null;
+      const movedKm = isFirst ? 0 : haversineKm(osm.lastLat, osm.lastLng, state.lat, state.lng);
+      if (!shouldQuery(movedKm, now - osm.lastT, isFirst)) return;
+      // Mark before fetching so offline/failed queries are throttled too
+      Object.assign(osm, { busy: true, lastLat: state.lat, lastLng: state.lng, lastT: now });
+      const p = `${state.lat.toFixed(5)},${state.lng.toFixed(5)}`;
+      const q = `[out:json][timeout:8];(way(around:25,${p})[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)(_link)?$"];nwr(around:200,${p})[amenity~"^(school|kindergarten)$"];);out tags;`;
+      try {
+        let data = null;
+        for (const url of OVERPASS) {
+          try {
+            const res = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: q }), signal: AbortSignal.timeout(10000) });
+            if (res.ok) { data = await res.json(); break; }
+          } catch (_) { /* next endpoint */ }
+        }
+        if (data && Array.isArray(data.elements)) {
+          const roads = data.elements.filter(el => el.tags?.highway);
+          const road = roads.find(el => parseMaxspeed(el.tags.maxspeed) !== null) || roads[0];
+          if (road) {
+            const type = road.tags.highway.replace(/_link$/, ''), tagged = parseMaxspeed(road.tags.maxspeed);
+            Object.assign(osm, { limit: tagged || ROAD_DEFAULT_KMH[type] || 50, source: tagged ? 'OSM' : 'est.', name: road.tags.name || road.tags.ref || type });
+          }
+          const had = osm.school;
+          osm.school = data.elements.some(el => el.tags?.amenity);
+          if (!had && osm.school) showToast('🏫 School zone nearby', 'warn');
+        }
+      } finally {
+        osm.busy = false;
+        refreshLimit();
+      }
+    }
+
+    function refreshLimit() {
+      const base = osm.limitMode === 'auto' ? (osm.limit || 50) : osm.limitMode;
+      state.speedLimit = coach.childMode ? Math.round(base * 0.9) : base; // child on board: warn 10% earlier
+      const src = osm.limitMode !== 'auto' ? 'manual' : osm.limit ? osm.source : 'default';
+      document.getElementById('roadLimit').textContent = `${state.speedLimit} km/h (${src})${coach.childMode ? ' · kids −10%' : ''}`;
+      document.getElementById('roadName').textContent = osm.name || '--';
+      document.getElementById('schoolTag').classList.toggle('hidden', !osm.school);
+    }
+
+    function updateSpeedLimit(val) {
+      osm.limitMode = val === 'auto' ? 'auto' : Number(val);
+      refreshLimit();
+      showToast(`Speed limit set to ${state.speedLimit} km/h`, 'info');
+    }
+
+    function resetRoad() {
+      Object.assign(osm, { lastLat: null, lastLng: null, lastT: 0, school: false });
+      refreshLimit();
+    }
+
+    // =========================================================================
+    // 14. COACH — scoring, early warnings, voice, child mode, report card
+    // =========================================================================
+    const coach = {
+      childMode: false, voiceEnabled: true,
+      pen: { speed: 0, brake: 0, corner: 0, smooth: 0, flag: 0 },
+      hSum: 0, hN: 0,
+      scores: { overall: 100, speed: 100, brake: 100, corner: 100, comfort: 100 },
+      overSince: null, lastSpeed: 0, lastSpoken: {}
+    };
+
+    function logRashEvent(type, valueStr, severity = 'medium', cooldownMs = 3000, cat = 'flag', weight) {
+      const now = Date.now();
+      if (state.lastEventTime[type] && now - state.lastEventTime[type] < cooldownMs) return;
+      state.lastEventTime[type] = now;
+      coach.pen[cat] += weight ?? (severity === 'high' ? 5 : 3);
+
+      const incident = {
+        id: now, time: new Date().toLocaleTimeString(), type, value: valueStr, severity,
+        lat: state.lat ? state.lat.toFixed(5) : 'N/A', lng: state.lng ? state.lng.toFixed(5) : 'N/A',
+        speed: Math.round(state.speed)
+      };
+      state.incidents.unshift(incident);
+      playBeep(severity === 'high' ? 920 : 660, 0.18, 'sawtooth');
+      // Voice only for sensed manoeuvres: overspeed has its own coach line; manual flags stay discreet
+      if (severity === 'high' && (cat === 'brake' || cat === 'corner')) speak(`${type}.${coach.childMode ? ' Children on board.' : ''}`, 'evt', 6000);
+
+      if (state.lat && state.lng) {
+        L.circleMarker([state.lat, state.lng], {
+          radius: 7, fillColor: severity === 'high' ? '#ef4444' : '#f59e0b', color: '#fff', weight: 1.5, fillOpacity: 0.9
+        }).bindPopup(`<b>${escHtml(type)}</b><br/>${escHtml(valueStr)}<br/>Speed: ${incident.speed} km/h<br/>${incident.time}`)
+          .addTo(incidentLayerGroup);
+      }
+      renderIncidentFeed();
+      updateTelemetryUI();
+    }
+
+    function processSpeed(kmh, dtSec = 0) {
+      state.speed = Math.max(0, kmh);
+      if (state.speed > state.maxSpeed) state.maxSpeed = state.speed;
+      if (state.speed > 1) { state.speedSum += state.speed; state.speedSamples++; }
+
+      const speedCard = document.getElementById('speedCard');
+      if (state.speed > state.speedLimit) {
+        speedCard.classList.add('overspeed-flash');
+        coach.pen.speed += (dtSec / 10) * (1 + (state.speed / state.speedLimit - 1) * 5); // time-based: longer & further over costs more
+        logRashEvent('Overspeeding', `${Math.round(state.speed)} km/h (Limit ${state.speedLimit})`, 'high', 8000, 'speed', 0);
+      } else {
+        speedCard.classList.remove('overspeed-flash');
+      }
+      updateTelemetryUI();
+    }
+
+    function processGForces(gx, gy, gz) {
+      state.gx = gx; state.gy = gy; state.gz = gz;
+      const totalG = Math.sqrt(gx * gx + gy * gy + gz * gz);
+      if (totalG > state.maxG) state.maxG = totalG;
+
+      state.vibBuffer.push(gz * gz);
+      if (state.vibBuffer.length > 25) state.vibBuffer.shift();
+      state.vibRms = Math.sqrt(state.vibBuffer.reduce((a, b) => a + b, 0) / state.vibBuffer.length);
+
+      waveHistoryZ.push(gz); waveHistoryZ.shift();
+      waveHistoryY.push(gy); waveHistoryY.shift();
+      gTrail.push({ x: gx, y: gy });
+      if (gTrail.length > 18) gTrail.shift();
+
+      if (state.speed > 8) { // ignore phone handling while parked / walking
+        const k = coach.childMode ? 0.8 : 1, T = state.thresholds;
+        if (gy < -T.brake * k) logRashEvent('Harsh Braking', `${Math.abs(gy).toFixed(2)} G`, 'high', 3500, 'brake');
+        else if (gy > T.brake * k) logRashEvent('Rapid Acceleration', `+${gy.toFixed(2)} G`, 'medium', 3500, 'brake');
+        if (Math.abs(gx) > T.swerve * k) logRashEvent(`Sharp ${gx > 0 ? 'Right' : 'Left'} Swerve`, `${Math.abs(gx).toFixed(2)} G`, 'high', 3500, 'corner');
+        if (Math.abs(gz) > T.bump * k) logRashEvent('Severe Pothole / Impact', `${Math.abs(gz).toFixed(2)} G`, 'medium', 3000, 'smooth', 1.5);
+        coach.hSum += Math.hypot(gx, gy);
+        coach.hN++;
+      }
+      updateTelemetryUI();
+    }
+
+    const escHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const gradeOf = v => v >= 90 ? 'A' : v >= 75 ? 'B' : v >= 60 ? 'C' : 'D';
+
+    function computeScores() {
+      const base = 15 + 2.5 * state.distanceKm; // tolerance grows with distance driven
+      const sub = c => Math.round(100 * Math.exp(-coach.pen[c] / base));
+      const meanH = coach.hN > 0 ? coach.hSum / coach.hN : 0;
+      // Calibration knobs: 0.04 G = "smooth" baseline, 500 = slope
+      const comfort = Math.round(Math.max(0, 100 - Math.max(0, meanH - 0.04) * 500) * Math.exp(-coach.pen.smooth / base));
+      const p = coach.pen;
+      const driving = 100 * Math.exp(-(p.speed + p.brake + p.corner + p.flag + 0.5 * p.smooth) / (1.6 * base));
+      const overall = Math.round(0.85 * driving + 0.15 * comfort);
+      coach.scores = { overall, speed: sub('speed'), brake: sub('brake'), corner: sub('corner'), comfort };
+      state.safetyScore = overall;
+      return coach.scores;
+    }
+
+    function speak(text, key, cooldownMs = 20000) {
+      if (!state.audioEnabled || !coach.voiceEnabled || !('speechSynthesis' in window)) return;
+      const now = Date.now();
+      if (key && coach.lastSpoken[key] && now - coach.lastSpoken[key] < cooldownMs) return;
+      if (key) coach.lastSpoken[key] = now;
+      speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+    }
+
+    // Runs 1×/s during a trip. Priority order: first match wins.
+    function coachTick() {
+      const now = Date.now(), s = computeScores(), lim = state.speedLimit;
+      const kids = coach.childMode ? ' Children on board.' : '';
+      if (state.speed > lim) coach.overSince ??= now; else coach.overSince = null;
+      const recent = state.incidents.filter(i => i.type !== 'Overspeeding' && now - i.id < 300000).length;
+      const hr = new Date().getHours();
+
+      let level = 'ok', icon = '✅', msg = 'Driving looks safe.';
+      const set = (l, i, m) => { level = l; icon = i; msg = m; };
+      if (coach.overSince && now - coach.overSince >= 4000) {
+        set('danger', '🛑', `Overspeeding: ${Math.round(state.speed)} km/h in a ${lim} km/h zone`);
+        speak(`Please slow down.${kids}`, 'overspeed', 15000);
+      } else if (osm.school && state.speed > 25) {
+        set('danger', '🏫', 'School zone — slow to 25 km/h');
+        speak(`School zone ahead. Please slow down.${kids}`, 'school', 60000);
+      } else if (recent >= 3) {
+        set('danger', '⚠️', `${recent} harsh events in 5 min — please drive gently`);
+        speak(`Driver, please drive gently.${kids}`, 'aggro', 60000);
+      } else if (state.speed >= 0.9 * lim && state.speed > coach.lastSpeed) {
+        set('caution', '⚡', 'Nearing the speed limit');
+        if (!coach.lastSpoken.nearBeep || now - coach.lastSpoken.nearBeep >= 10000) { coach.lastSpoken.nearBeep = now; playBeep(520, 0.1, 'sine'); }
+      } else if (Math.abs(state.gx) > 0.3) {
+        set('caution', '↪️', 'Turning fast — slow down before curves');
+      } else if (state.elapsedSec > 7200) {
+        set('caution', '☕', 'Over 2 hours on the road — suggest a short break');
+        speak('Over two hours driving. Please take a short break.', 'break', 1800000);
+      } else if (hr >= 23 || hr < 5) {
+        set('caution', '🌙', 'Late-night drive — watch for driver fatigue');
+        speak('Late night driving. Stay alert.', 'night', 86400000);
+      } else if (coach.childMode && s.comfort < 70 && state.elapsedSec > 60) {
+        set('caution', '🤢', 'Jerky ride — kids may get car-sick');
+      } else if (state.accuracy != null && state.accuracy > 30) {
+        set('caution', '📡', `Weak GPS signal (±${state.accuracy} m)`);
+      }
+
+      const banner = document.getElementById('warnBanner');
+      banner.classList.remove('border-l-emerald-500', 'border-l-amber-400', 'border-l-red-500', 'overspeed-flash');
+      banner.classList.add(level === 'danger' ? 'border-l-red-500' : level === 'caution' ? 'border-l-amber-400' : 'border-l-emerald-500');
+      if (level === 'danger') banner.classList.add('overspeed-flash');
+      document.getElementById('warnIcon').textContent = icon;
+      document.getElementById('warnText').textContent = msg;
+      document.getElementById('tipText').textContent = buildSuggestions()[0] || '';
+      document.getElementById('imuStatus').textContent = imuStatusText();
+      document.getElementById('subScores').innerHTML = scoreBars(s);
+      coach.lastSpeed = state.speed;
+    }
+
+    function buildSuggestions() {
+      const s = coach.scores, list = [];
+      if (s.speed < 85) list.push('Stay within the speed limit — ask the driver to ease off the accelerator.');
+      if (s.brake < 85) list.push('Keep a 3-second gap to the vehicle ahead so braking stays gentle.');
+      if (s.corner < 85) list.push('Slow down before turns and lane changes, not during them.');
+      if (s.comfort < 80) list.push(coach.childMode
+        ? 'Smooth pedals and gentle steering help prevent motion sickness in children.'
+        : 'Slow down over rough roads and speed bumps for a smoother ride.');
+      if (coach.pen.flag > 0) list.push('Calmly discuss the flagged behaviour (phone use, tailgating, signals) with the driver.');
+      if (state.elapsedSec > 7200) list.push('Take a 15-minute break every 2 hours to prevent driver fatigue.');
+      if (s.overall >= 90) list.unshift('Great, safe driving — appreciate your driver!');
+      if (coach.childMode) list.push('Check child seats and seat belts, and keep kids in the rear seat.');
+      return list;
+    }
+
+    function scoreBars(s) {
+      return [['Speed discipline', s.speed], ['Braking & accel', s.brake], ['Cornering', s.corner],
+        [coach.childMode ? 'Kid comfort' : 'Ride comfort', s.comfort]].map(([label, val]) => {
+        const c = val >= 85 ? '#10b981' : val >= 65 ? '#f59e0b' : '#ef4444';
+        return `<div class="space-y-1">
+          <div class="flex justify-between text-xs"><span class="text-slate-300">${label}</span><span class="font-mono font-bold" style="color:${c}">${val}</span></div>
+          <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-slate-800"><div class="h-full rounded-full transition-all duration-300" style="width:${val}%;background:${c}"></div></div>
+        </div>`;
+      }).join('');
+    }
+
+    function savePrefs() {
+      localStorage.setItem('rashDrivePrefs', JSON.stringify({ childMode: coach.childMode, voiceEnabled: coach.voiceEnabled, osmEnabled: osm.enabled }));
+    }
+
+    function loadPrefs() {
+      try {
+        const p = JSON.parse(localStorage.getItem('rashDrivePrefs') || '{}');
+        if (typeof p.childMode === 'boolean') coach.childMode = p.childMode;
+        if (typeof p.voiceEnabled === 'boolean') coach.voiceEnabled = p.voiceEnabled;
+        if (typeof p.osmEnabled === 'boolean') osm.enabled = p.osmEnabled;
+      } catch (_) {}
+      const btn = document.getElementById('btnChild');
+      ['border-pink-500/60', 'bg-pink-500/15', 'text-pink-300'].forEach(c => btn.classList.toggle(c, coach.childMode));
+      document.getElementById('childBadge').classList.toggle('hidden', !coach.childMode);
+      document.getElementById('chkVoice').checked = coach.voiceEnabled;
+      document.getElementById('chkOsm').checked = osm.enabled;
+      refreshLimit();
+      document.getElementById('subScores').innerHTML = scoreBars(coach.scores);
+    }
+
+    function toggleChildMode() {
+      coach.childMode = !coach.childMode;
+      savePrefs();
+      loadPrefs();
+      showToast(coach.childMode ? '👶 Child on board: stricter limits & thresholds' : 'Child on board mode off', 'info');
+    }
+
+    function toggleVoice(on) { coach.voiceEnabled = !!on; savePrefs(); }
+    function toggleOsm(on) { osm.enabled = !!on; savePrefs(); }
+
+    function resetCoach() {
+      Object.assign(coach, { pen: { speed: 0, brake: 0, corner: 0, smooth: 0, flag: 0 }, hSum: 0, hN: 0,
+        scores: { overall: 100, speed: 100, brake: 100, corner: 100, comfort: 100 }, overSince: null, lastSpeed: 0, lastSpoken: {} });
+      state.safetyScore = 100;
+    }
+
+    function tripExtras() {
+      return { scores: computeScores(), childMode: coach.childMode, suggestions: buildSuggestions() };
+    }
+
+    let lastReport = null;
+    function showSummary(report) {
+      lastReport = report;
+      const s = report.scores, g = gradeOf(s.overall);
+      const gCol = { A: 'text-emerald-400', B: 'text-cyan-400', C: 'text-amber-400', D: 'text-red-400' }[g];
+      document.getElementById('summaryBody').innerHTML = `
+        <div class="flex items-center justify-between p-4 rounded-xl bg-slate-900/80 border border-slate-800">
+          <div>
+            <div class="text-xs uppercase tracking-wider text-slate-400">Overall Grade</div>
+            <div class="text-5xl font-black font-mono ${gCol}">${g}</div>
+          </div>
+          <div class="text-right">
+            <div class="text-3xl font-extrabold font-mono text-white">${s.overall}<span class="text-sm text-slate-400">/100</span></div>
+            <div class="text-xs text-slate-400 mt-1">${formatDuration(report.durationSec)} · ${report.distanceKm} km</div>
+            <div class="text-xs text-slate-400">Max ${report.maxSpeedKmh} · Avg ${report.avgSpeedKmh} km/h · ${report.incidentCount} incidents</div>
+          </div>
+        </div>
+        <div class="space-y-2">${scoreBars(s)}</div>
+        <div class="space-y-1.5">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Suggestions</div>
+          <ol class="list-decimal list-inside space-y-1 text-xs text-slate-300">${report.suggestions.map(t => `<li>${escHtml(t)}</li>`).join('')}</ol>
+        </div>`;
+      openModal('summaryModal');
+    }
+
+    async function shareSummary() {
+      const r = lastReport;
+      if (!r) return;
+      const text = `Ride safety report: Grade ${gradeOf(r.scores.overall)} (${r.scores.overall}/100)\n` +
+        `${formatDuration(r.durationSec)} · ${r.distanceKm} km · max ${r.maxSpeedKmh} km/h · ${r.incidentCount} incidents\n` +
+        r.suggestions.map((t, i) => `${i + 1}. ${t}`).join('\n');
+      if (navigator.share) {
+        try { await navigator.share({ title: 'Ride safety report', text }); return; } catch (_) { return; }
+      }
+      await navigator.clipboard.writeText(text);
+      showToast('Report copied to clipboard', 'success');
+    }
+
+    // =========================================================================
+    // 15. SELF-TESTS (run on load; silent unless an assertion fails — see console)
+    // =========================================================================
+    function selfTest() {
+      const near = (a, b, e = 0.01) => Math.abs(a - b) < e;
+      const up = [0, 0, 1], fwd = [0, 1, 0];
+      console.assert(near(toVehicleFrame([0, 2, 0], up, fwd)[1], 2 / 9.81), 'longG');
+      console.assert(near(toVehicleFrame([2, 0, 0], up, fwd)[0], 2 / 9.81), 'latG right');
+      console.assert(near(toVehicleFrame([0, 0, 3], up, fwd)[2], 3 / 9.81), 'vertG');
+      console.assert(near(bearingDeg(0, 0, 1, 0), 0, 0.1) && near(bearingDeg(0, 0, 0, 1), 90, 0.1), 'bearing');
+      console.assert(near(guessForward([0, 0, 1])[1], 1) && near(guessForward([0, 1, 0])[2], -1), 'guessForward');
+
+      console.assert(parseMaxspeed('50') === 50 && parseMaxspeed('30 mph') === 48, 'maxspeed numeric');
+      console.assert([parseMaxspeed('IN:urban'), parseMaxspeed('none'), parseMaxspeed('signals'), parseMaxspeed(undefined)].every(v => v === null), 'maxspeed null');
+      console.assert(shouldQuery(0, 0, true) && shouldQuery(0.3, 1000, false) && shouldQuery(0.06, 50000, false), 'shouldQuery yes');
+      console.assert(!shouldQuery(0.06, 10000, false) && !shouldQuery(0.02, 60000, false), 'shouldQuery no');
+
+      const savedDist = state.distanceKm, savedChild = coach.childMode;
+      coach.childMode = false; state.distanceKm = 0; resetCoach();
+      console.assert(computeScores().overall === 100, 'score 100');
+      console.assert(buildSuggestions()[0].startsWith('Great'), 'great first');
+      coach.pen.brake = 5;
+      const s0 = computeScores().overall;
+      console.assert(s0 >= 80 && s0 <= 90, 'one brake @0km: ' + s0);
+      state.distanceKm = 10;
+      console.assert(computeScores().overall > s0, 'distance tolerance');
+      state.distanceKm = savedDist; coach.childMode = savedChild; resetCoach();
+      return 'self-test done';
     }
 
     // =========================================================================
