@@ -1,6 +1,6 @@
 # Rash-Drive-Monitor
 
-Passenger-side driver safety monitor for families and children travelling with a driver. Single-page web app: iPhone (GPS + motion sensors) or MacBook (GPS-only). No app store, no backend, no cost.
+Passenger-side driver safety monitor for families and children travelling with a driver. Single-page web app: iPhone, Android (installable from Chrome, vibration alerts) or MacBook (GPS-only). No app store, no backend, no cost.
 
 - **Live score**: overall plus speed, braking, cornering and ride/kid comfort, normalised by distance
 - **Early warnings (voice)**: overspeed, school zone, aggressive pattern, nearing limit, fast turns, fatigue / late night, jerky ride for kids
@@ -18,4 +18,4 @@ Passenger-side driver safety monitor for families and children travelling with a
 - Map: free OpenStreetMap tiles (no API key)
 - Trip report card with suggestions, share, JSON/CSV export, local history, offline shell
 
-**Run:** open the GitHub Pages URL in Safari → Share → Add to Home Screen → Start Live Sensors → Allow Location + Motion. Use **Demo** to try it without driving.
+**Run:** open https://drajays.github.io/Rash-Drive-Monitor/ — **Android:** Chrome → 📲 Install. **iPhone:** Safari → Share → Add to Home Screen. Then tap 🛡️ Always-On Monitoring and allow Location + Motion. Use **Demo** to try it without driving.

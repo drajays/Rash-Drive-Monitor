@@ -6,6 +6,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="RashDrive" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
   <meta name="theme-color" content="#070a0f" />
   <title>Rash Drive Monitor — Passenger Telemetry Master Tool</title>
 
@@ -160,6 +164,12 @@
           Trips (<span id="historyCount">0</span>)
         </button>
 
+        <!-- Install (Android/desktop Chrome offer this; iPhone uses Share → Add to Home Screen) -->
+        <button id="btnInstall" onclick="installApp()" title="Install as an app"
+          class="hidden px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/50 text-emerald-300 transition">
+          📲 Install
+        </button>
+
         <!-- App Update -->
         <button onclick="updateApp()" oncontextmenu="checkForUpdate(false); return false;" title="Update app to the latest version (trips & drivers are kept)"
           class="relative px-3 py-2 rounded-xl text-xs font-semibold bg-[#0e131d] hover:bg-slate-800 border border-[#1c2536] text-slate-200 transition">
@@ -176,7 +186,7 @@
         <!-- iOS / GitHub Guide Button -->
         <button onclick="openModal('iosGuideModal')"
           class="px-3 py-2 rounded-xl text-xs font-semibold bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 transition">
-          📱 iOS Guide
+          📱 Guide
         </button>
       </div>
     </div>
@@ -611,10 +621,15 @@
   <div id="iosGuideModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="telemetry-card rounded-2xl max-w-lg w-full p-5 space-y-4 max-h-[85vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-        <h2 class="text-base font-bold text-cyan-300">📱 iPhone & GitHub Pages Setup (No App Store)</h2>
+        <h2 class="text-base font-bold text-cyan-300">📱 Phone Setup — iPhone &amp; Android (free, no app store)</h2>
         <button onclick="closeModal('iosGuideModal')" class="text-slate-400 hover:text-white text-lg">✕</button>
       </div>
       <div class="space-y-3 text-xs text-slate-300 leading-relaxed">
+        <div class="p-3 rounded-xl bg-emerald-950/40 border border-emerald-700/50">
+          <div class="font-bold text-emerald-300 mb-1">🤖 Android (Chrome)</div>
+          <p>Open <b>https://drajays.github.io/Rash-Drive-Monitor/</b> in <b>Chrome</b> → tap <b>📲 Install</b> in the header (or Chrome menu ⋮ → <b>Install app</b> / Add to Home screen). Open it from the home screen, tap <b>🛡️ Always-On Monitoring</b> and allow <b>Location → While using the app → Precise</b>. Motion sensors are allowed by default (Chrome → Site settings → Motion sensors). Android also <b>vibrates</b> on danger alerts. Like iPhone, keep the screen on (Always-On does this) and plug into a charger on long trips.</p>
+        </div>
+        <div class="font-bold text-cyan-300 pt-1">🍎 iPhone (Safari)</div>
         <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
           <div class="font-bold text-white mb-1">1. Host on GitHub Pages (Free HTTPS)</div>
           <p>iOS Safari requires <b>HTTPS</b> to access GPS and Accelerometer sensors. Create a public GitHub repo, upload this file as <code class="text-cyan-300">index.html</code>, and enable <b>Settings → Pages → Deploy from main branch</b>.</p>
@@ -1696,6 +1711,7 @@
       };
       state.incidents.unshift(incident);
       playBeep(severity === 'high' ? 920 : 660, 0.18, 'sawtooth');
+      if (severity === 'high' && cat !== 'info') buzz([200, 100, 200]);
       // Voice only for sensed manoeuvres (overspeed has its own coach line; manual flags stay discreet)
       if (severity === 'high' && !type.startsWith('Manual') && cat !== 'speed') speak(`${type}.${coach.childMode ? ' Children on board.' : ''}`, 'evt', 6000);
 
@@ -2004,7 +2020,10 @@
       const banner = document.getElementById('warnBanner');
       banner.classList.remove('border-l-emerald-500', 'border-l-amber-400', 'border-l-red-500', 'overspeed-flash');
       banner.classList.add(level === 'danger' ? 'border-l-red-500' : level === 'caution' ? 'border-l-amber-400' : 'border-l-emerald-500');
-      if (level === 'danger') banner.classList.add('overspeed-flash');
+      if (level === 'danger') {
+        banner.classList.add('overspeed-flash');
+        if (!coach.lastSpoken.buzz || now - coach.lastSpoken.buzz > 10000) { coach.lastSpoken.buzz = now; buzz([400, 150, 400]); }
+      }
       document.getElementById('warnIcon').textContent = icon;
       document.getElementById('warnText').textContent = msg;
       document.getElementById('tipText').textContent = buildSuggestions()[0] || '';
@@ -2445,7 +2464,7 @@
     // =========================================================================
     // 19. APP UPDATE — keep the installed app in sync with GitHub
     // =========================================================================
-    const APP_VERSION = '2026.12.20-6'; // bump on every release
+    const APP_VERSION = '2026.12.20-7'; // bump on every release
 
     async function checkForUpdate(silent = true) {
       try {
@@ -2548,6 +2567,29 @@
       showToast(`⚠️ ${sec} s were not monitored — keep the app open (Pocket mode), don’t press the side button`, 'warn');
       speak('Monitoring resumed.', 'resume', 0);
     });
+
+    // =========================================================================
+    // 21. ANDROID — install prompt + vibration alerts
+    // =========================================================================
+    let installEvt = null;
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      installEvt = e;
+      document.getElementById('btnInstall').classList.remove('hidden');
+    });
+    window.addEventListener('appinstalled', () => {
+      document.getElementById('btnInstall').classList.add('hidden');
+      showToast('Installed — open Rash Drive from your home screen', 'success');
+    });
+    async function installApp() {
+      if (!installEvt) { showToast('Use the browser menu → Install app / Add to Home screen', 'info'); return; }
+      installEvt.prompt();
+      await installEvt.userChoice;
+      installEvt = null;
+    }
+
+    // Vibration API: works on Android Chrome, silently ignored on iPhone
+    const buzz = pattern => { if (state.audioEnabled && navigator.vibrate) navigator.vibrate(pattern); };
 
     // =========================================================================
     // 16. SELF-TESTS (run on load; silent unless an assertion fails — see console)
