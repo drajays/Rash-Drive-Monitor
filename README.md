@@ -11,7 +11,9 @@ Passenger-side driver safety monitor for families and children travelling with a
 - **Per-driver history** with average rating
 - **Driver registration**: register once per device; one driver is auto-selected, several → pick at app open
 - **Drowsiness detection**: speed sag without braking, steering jerk after a calm spell, lane drift (with late-night / 2 h+ context)
-- **Monthly salary evaluation**: fixed published rules — score bands + 0.5% per serious violation, capped; up to ₹1,000 bonus for excellent months
+- **Monthly salary & safety evaluation**: base salary is never cut; penalties reduce only the ₹1,000 safety incentive, and only if the driver fails to improve (first bad month = warning; +5 points = cut waived)
+- **Change-of-driver advice** after repeated life-threatening driving (3 critical trips in 30 days, or score < 55 two months running)
+- **⟳ Update** button + automatic update check, so the installed app stays in sync (trips & drivers are kept)
 - Map: free OpenStreetMap tiles (no API key)
 - Trip report card with suggestions, share, JSON/CSV export, local history, offline shell
 

@@ -115,7 +115,7 @@
             <h1 class="text-sm sm:text-base font-extrabold tracking-wide text-white uppercase">Rash Drive Monitor</h1>
             <span id="modeBadge" class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded-full bg-slate-800 text-slate-300 border border-slate-700">STANDBY</span>
           </div>
-          <p class="text-[11px] text-slate-400 hidden sm:block">Passenger Telemetry Master Tool &bull; GPS + IMU Black Box</p>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Passenger Telemetry Master Tool &bull; GPS + IMU Black Box &bull; v<span id="appVersion"></span></p>
         </div>
       </div>
 
@@ -158,6 +158,13 @@
         <button onclick="openModal('historyModal')"
           class="px-3 py-2 rounded-xl text-xs font-semibold bg-[#0e131d] hover:bg-slate-800 border border-[#1c2536] text-slate-200 transition">
           Trips (<span id="historyCount">0</span>)
+        </button>
+
+        <!-- App Update -->
+        <button onclick="updateApp()" oncontextmenu="checkForUpdate(false); return false;" title="Update app to the latest version (trips & drivers are kept)"
+          class="relative px-3 py-2 rounded-xl text-xs font-semibold bg-[#0e131d] hover:bg-slate-800 border border-[#1c2536] text-slate-200 transition">
+          ⟳ <span class="hidden md:inline">Update</span>
+          <span id="updateDot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#10b981]"></span>
         </button>
 
         <!-- Settings Button -->
@@ -541,7 +548,7 @@
   <div id="salaryModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="telemetry-card rounded-2xl max-w-xl w-full p-5 space-y-4 max-h-[88vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-        <h2 class="text-base font-bold text-white">💰 Monthly Salary Evaluation</h2>
+        <h2 class="text-base font-bold text-white">💰 Monthly Salary &amp; Safety Evaluation</h2>
         <button onclick="closeModal('salaryModal')" class="text-slate-400 hover:text-white text-lg">✕</button>
       </div>
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
@@ -551,17 +558,15 @@
           <input id="payMonth" type="month" onchange="renderSalary()" class="mt-1 w-full bg-[#070a0f] border border-[#1c2536] rounded-lg px-2 py-1.5 text-white" /></label>
         <label><span class="text-slate-400">Salary ₹/month</span>
           <input id="paySalary" type="number" min="0" step="500" oninput="renderSalary()" class="mt-1 w-full bg-[#070a0f] border border-[#1c2536] rounded-lg px-2 py-2 text-white" /></label>
-        <label><span class="text-slate-400">Max bonus ₹</span>
+        <label><span class="text-slate-400">Monthly incentive ₹</span>
           <input id="payBonus" type="number" min="0" step="100" oninput="renderSalary()" class="mt-1 w-full bg-[#070a0f] border border-[#1c2536] rounded-lg px-2 py-2 text-white" /></label>
-        <label><span class="text-slate-400">Max cut %</span>
-          <input id="payCap" type="number" min="0" max="100" step="1" oninput="renderSalary()" class="mt-1 w-full bg-[#070a0f] border border-[#1c2536] rounded-lg px-2 py-2 text-white" /></label>
         <label class="flex items-end gap-2 pb-2 text-slate-400"><input id="payDemo" type="checkbox" onchange="renderSalary()" class="accent-cyan-400" /> include demo trips</label>
       </div>
       <div id="payResult" class="space-y-3"></div>
       <details class="text-xs text-slate-300 p-3 rounded-xl bg-slate-900/60 border border-slate-800">
         <summary class="font-bold cursor-pointer text-cyan-300">Rules (share these with the driver in advance)</summary>
         <div id="payRules" class="mt-2"></div>
-        <p class="mt-2 text-[11px] text-slate-500">Fairness: sensors can misread — review disputed events with the driver. In India, employers covered by the Payment of Wages Act may fine at most 3% of wages, and only for acts listed in a notice given in advance; set “Max cut %” to 3 if that applies to you.</p>
+        <p class="mt-2 text-[11px] text-slate-500">Sensors can misread a bump or a phone movement — review disputed events with the driver before deciding.</p>
       </details>
       <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
         <button onclick="shareSalary()" class="px-4 py-2 rounded-xl text-xs font-bold bg-cyan-500 text-slate-950 hover:bg-cyan-400 transition">Share</button>
@@ -701,6 +706,9 @@
       loadPrefs();
       selfTest();
       initDriverSelection();
+      document.getElementById('appVersion').textContent = APP_VERSION;
+      checkForUpdate();
+      setInterval(() => { if (!state.running) checkForUpdate(); }, 30 * 60 * 1000);
       if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
       requestAnimationFrame(renderLoop);
     });
@@ -1313,7 +1321,9 @@
       history.forEach(t => (byDriver[t.driver || 'Unnamed driver'] ??= []).push(t.scores?.overall ?? t.safetyScore));
       const drivers = Object.entries(byDriver).map(([name, sc]) => {
         const avg = Math.round(sc.reduce((a, b) => a + b, 0) / sc.length);
-        return `<div class="flex justify-between p-2 rounded-lg bg-[#070a0f] border border-slate-800"><span class="font-bold text-white">${escHtml(name)}</span>
+        const adv = safetyAdvice(name, monthOf(new Date().toISOString()), true);
+        const tag = adv.change ? ' <span class="text-red-400">🚨 change advised</span>' : adv.watch ? ' <span class="text-amber-400">⚠️ on watch</span>' : '';
+        return `<div class="flex justify-between p-2 rounded-lg bg-[#070a0f] border border-slate-800"><span class="font-bold text-white">${escHtml(name)}${tag}</span>
           <span class="font-mono text-slate-300">${sc.length} trip${sc.length > 1 ? 's' : ''} · avg <b class="${avg >= 85 ? 'text-emerald-400' : avg >= 70 ? 'text-amber-400' : 'text-red-400'}">${avg}</b> (${gradeOf(avg)}) · last: ${sc.slice(0, 5).join(', ')}</span></div>`;
       }).join('');
       container.innerHTML = `<div class="space-y-1.5 text-xs mb-3"><div class="text-[11px] font-bold uppercase tracking-wider text-cyan-400">Driver ratings</div>${drivers}</div>` + history.map((t, idx) => `
@@ -1946,6 +1956,9 @@
         const what = ahead.kind === 'breaker' ? 'Speed breaker' : 'Traffic signal';
         set('danger', ahead.kind === 'breaker' ? '⛰️' : '🚦', `${what} ahead in ${Math.round(ahead.dist)} m — slow to ${aheadMax} km/h`);
         speak(`${what} ahead. Slow down.`, 'ahead-' + ahead.kind, 12000);
+      } else if (sumKeys(countEvents(state.incidents), LIFE_THREAT) >= 2) {
+        set('danger', '🚨', 'Life-threatening driving on this trip — ask the driver to slow down, or stop safely');
+        speak(`This driving is dangerous. Please slow down.${kids}`, 'life', 120000);
       } else if (recent >= 3) {
         set('danger', '⚠️', `${recent} risky manoeuvres in 5 min — please drive gently`);
         speak(`Driver, please drive gently.${kids}`, 'aggro', 60000);
@@ -2033,7 +2046,7 @@
     function savePrefs() {
       localStorage.setItem('rashDrivePrefs', JSON.stringify({
         childMode: coach.childMode, voiceEnabled: coach.voiceEnabled, osmEnabled: osm.enabled, driver: coach.driver, drivers: coach.drivers,
-        profiles, pay: { bonusMax: pay.bonusMax, capPct: pay.capPct }
+        profiles, pay: { bonusMax: pay.bonusMax }
       }));
     }
 
@@ -2045,7 +2058,7 @@
         if (typeof p.osmEnabled === 'boolean') osm.enabled = p.osmEnabled;
         if (typeof p.driver === 'string') coach.driver = p.driver;
         if (Array.isArray(p.drivers)) coach.drivers = p.drivers;
-        if (p.pay) pay = { ...PAY_DEFAULTS, ...p.pay };
+        if (p.pay?.bonusMax != null) pay.bonusMax = p.pay.bonusMax;
         // merge saved values over defaults so new fields keep their recommended value
         if (p.profiles) for (const k of ['adult', 'child']) profiles[k] = { ...PROFILE_DEFAULTS[k], ...p.profiles[k] };
       } catch (_) {}
@@ -2128,6 +2141,8 @@
             <div class="text-xs text-slate-400 mt-1">${formatDuration(report.durationSec)} · ${report.distanceKm} km · ${report.incidentCount} incidents</div>
           </div>
         </div>
+        ${isCriticalTrip(report) ? `<div class="p-3 rounded-xl bg-red-600/20 border-2 border-red-500 text-red-200 text-sm font-bold">🚨 Critical trip: life-threatening driving (${sumKeys(report.counts, LIFE_THREAT)} life-threatening events, score ${s.overall}).</div>` : ''}
+        ${adviceHtml(safetyAdvice(report.driver, monthOf(report.startTime), report.mode === 'demo'), report.driver)}
         <div class="p-3 rounded-xl text-sm font-bold ${s.overall >= 85 ? 'bg-emerald-500/10 text-emerald-300' : s.overall >= 70 ? 'bg-amber-500/10 text-amber-300' : 'bg-red-500/10 text-red-300'}">${verdictOf(report)}</div>
         <div class="space-y-2">${scoreBars(s)}</div>
         <div class="space-y-3 text-xs">${table}</div>
@@ -2153,55 +2168,94 @@
     }
 
     // =========================================================================
-    // 17. MONTHLY SALARY EVALUATION — fixed, published rules (same inputs → same result)
+    // 17. MONTHLY EVALUATION — base salary is never cut. Penalties reduce only the
+    //     incentive, and only if the driver fails to improve. Repeated life-threatening
+    //     driving → advise changing the driver (safety of life comes first).
     // =========================================================================
-    const PAY_DEFAULTS = { salary: 15000, bonusMax: 1000, capPct: 10 };
+    const PAY_DEFAULTS = { salary: 15000, bonusMax: 1000 };
     let pay = { ...PAY_DEFAULTS };
-    // Count as "serious": each one adds a fixed cut on top of the score band
+    // Serious violations: each removes 10% of the incentive earned
     const SERIOUS = { excessive: 'Excessive overspeed (>20%)', signalFast: 'Fast through signal junction', breakerFast: 'Speed breaker / bump taken fast',
       redLight: 'Red-light jump (flagged)', phone: 'Phone use while driving (flagged)', weaving: 'Weaving / zig-zag', laneHopping: 'Lane hopping' };
-    const CUT_BANDS = [[85, 0], [75, 2], [65, 4], [55, 7], [0, 10]]; // monthly score ≥ min → cut %
-    const PER_SERIOUS_PCT = 0.5;
-    const MIN_TRIPS = 5, MIN_KM = 30;
+    // Life-threatening: two of these in one trip make it a critical trip
+    const LIFE_THREAT = { excessive: 'Excessive overspeed', redLight: 'Red-light jump', phone: 'Phone use', drowsy: 'Drowsiness',
+      weaving: 'Weaving', laneHopping: 'Lane hopping' };
+    const EARN_BANDS = [[90, 100], [85, 80], [75, 60], [65, 40], [55, 20], [0, 0]]; // monthly score ≥ min → % of incentive earned
+    const PER_SERIOUS_PCT = 10, IMPROVE_POINTS = 5, MIN_TRIPS = 5, MIN_KM = 30;
+    const CRITICAL_TRIP_SCORE = 50, CRITICAL_MONTH_SCORE = 55, CRITICAL_TRIPS_30D = 3;
 
-    // Pure rule engine — tested in selfTest()
-    function salaryDecision(score, serious, trips, km, cfg) {
-      if (trips < MIN_TRIPS || km < MIN_KM) return { cutPct: 0, bonus: 0, reason: `Not enough data (${trips} trips, ${km.toFixed(1)} km; need ${MIN_TRIPS} trips and ${MIN_KM} km) — no change.` };
-      if (serious === 0 && score >= 90) return { cutPct: 0, bonus: cfg.bonusMax, reason: `Excellent: score ${score} ≥ 90 with zero serious violations → full bonus.` };
-      if (serious === 0 && score >= 85) return { cutPct: 0, bonus: Math.round(cfg.bonusMax / 2), reason: `Very good: score ${score} ≥ 85 with zero serious violations → half bonus.` };
-      const band = CUT_BANDS.find(([min]) => score >= min)[1];
-      const raw = band + serious * PER_SERIOUS_PCT;
-      const cutPct = Math.min(cfg.capPct, raw);
-      return { cutPct, bonus: 0,
-        reason: `Score ${score} → band cut ${band}% + ${serious} serious × ${PER_SERIOUS_PCT}% = ${raw}%${raw > cfg.capPct ? `, capped at ${cfg.capPct}%` : ''}.` };
+    const sumKeys = (counts, keys) => Object.keys(keys).reduce((s, k) => s + (counts?.[k] || 0), 0);
+    const tripScore = t => t.scores?.overall ?? t.safetyScore;
+    const isCriticalTrip = t => tripScore(t) < CRITICAL_TRIP_SCORE || sumKeys(t.counts, LIFE_THREAT) >= 2;
+
+    // Pure rule engine — tested in selfTest(). prev = last month's {score, enough} or null
+    function incentiveDecision(score, serious, trips, km, bonusMax, prev) {
+      if (trips < MIN_TRIPS || km < MIN_KM)
+        return { earnedPct: 100, paid: bonusMax, status: 'nodata', reason: `Not enough data (${trips} trips, ${km.toFixed(1)} km; need ${MIN_TRIPS} trips and ${MIN_KM} km) — incentive paid in full.` };
+      const band = EARN_BANDS.find(([min]) => score >= min)[1];
+      const earnedPct = Math.max(0, band - serious * PER_SERIOUS_PCT);
+      const earned = Math.round(bonusMax * earnedPct / 100);
+      const calc = `score ${score} → ${band}% earned − ${serious} serious × ${PER_SERIOUS_PCT}% = ${earnedPct}%`;
+      if (earnedPct === 100) return { earnedPct, paid: bonusMax, status: 'full', reason: `Excellent month: ${calc}. Full incentive.` };
+      if (!prev?.enough) return { earnedPct, paid: bonusMax, status: 'warning',
+        reason: `Warning month: ${calc} (would be ${inr(earned)}). Penalties recorded; the cut applies next month only if he does not improve.` };
+      if (score - prev.score >= IMPROVE_POINTS) return { earnedPct, paid: bonusMax, status: 'improved',
+        reason: `Improved by ${score - prev.score} points over last month (${prev.score} → ${score}): cut waived, full incentive. (${calc})` };
+      return { earnedPct, paid: earned, status: 'cut',
+        reason: `No improvement (${prev.score} → ${score}, needs +${IMPROVE_POINTS}): ${calc} → incentive ${inr(earned)} of ${inr(bonusMax)}.` };
     }
 
     const loadHistory = () => JSON.parse(localStorage.getItem('rashDriveHistory') || '[]');
     const monthOf = iso => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+    const prevMonth = m => { const [y, mo] = m.split('-').map(Number); return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, '0')}`; };
+    const driverTrips = (driver, includeDemo) => loadHistory().filter(t => (t.driver || 'Unnamed driver') === driver && (includeDemo || t.mode !== 'demo'));
+
+    function monthStats(trips) {
+      const km = trips.reduce((s, t) => s + (t.distanceKm || 0), 0);
+      const w = t => Math.max(t.distanceKm || 0, 0.5); // distance-weighted; short trips still count
+      const wSum = trips.reduce((s, t) => s + w(t), 0);
+      const score = trips.length ? Math.round(trips.reduce((s, t) => s + tripScore(t) * w(t), 0) / wSum) : 0;
+      return { km, score, enough: trips.length >= MIN_TRIPS && km >= MIN_KM };
+    }
+
+    // Safety verdict on a driver, independent of money
+    function safetyAdvice(driver, month, includeDemo) {
+      const all = driverTrips(driver, includeDemo);
+      const now = Date.now();
+      const crit30 = all.filter(t => now - new Date(t.startTime) < 30 * 864e5 && isCriticalTrip(t));
+      const cur = monthStats(all.filter(t => monthOf(t.startTime) === month));
+      const prev = monthStats(all.filter(t => monthOf(t.startTime) === prevMonth(month)));
+      const critMonths = cur.enough && prev.enough && cur.score < CRITICAL_MONTH_SCORE && prev.score < CRITICAL_MONTH_SCORE;
+      const change = crit30.length >= CRITICAL_TRIPS_30D || critMonths;
+      const reasons = [];
+      if (crit30.length) reasons.push(`${crit30.length} critical trip${crit30.length > 1 ? 's' : ''} in the last 30 days`);
+      if (critMonths) reasons.push(`monthly score below ${CRITICAL_MONTH_SCORE} two months running (${prev.score}, ${cur.score})`);
+      return { change, watch: !change && crit30.length > 0, crit30: crit30.length, reasons };
+    }
 
     function monthlyEvaluation(driver, month, includeDemo) {
-      const trips = loadHistory().filter(t => (t.driver || 'Unnamed driver') === driver && monthOf(t.startTime) === month && (includeDemo || t.mode !== 'demo'));
-      const km = trips.reduce((s, t) => s + (t.distanceKm || 0), 0);
-      // Distance-weighted average; short trips still count (min weight 0.5 km)
-      const w = t => Math.max(t.distanceKm || 0, 0.5);
-      const wSum = trips.reduce((s, t) => s + w(t), 0);
-      const score = trips.length ? Math.round(trips.reduce((s, t) => s + (t.scores?.overall ?? t.safetyScore) * w(t), 0) / wSum) : 0;
+      const all = driverTrips(driver, includeDemo);
+      const trips = all.filter(t => monthOf(t.startTime) === month);
+      const { km, score } = monthStats(trips);
+      const prev = monthStats(all.filter(t => monthOf(t.startTime) === prevMonth(month)));
       const tot = {};
       trips.forEach(t => Object.entries(t.counts || {}).forEach(([k, v]) => tot[k] = (tot[k] || 0) + v));
-      const serious = Object.keys(SERIOUS).reduce((s, k) => s + (tot[k] || 0), 0);
-      const tripSerious = t => Object.keys(SERIOUS).reduce((s, k) => s + (t.counts?.[k] || 0), 0);
-      const clean = trips.filter(t => (t.scores?.overall ?? t.safetyScore) >= 90 && tripSerious(t) === 0);
-      const d = salaryDecision(score, serious, trips.length, km, pay);
-      const cutAmt = Math.round(pay.salary * d.cutPct / 100);
+      const serious = sumKeys(tot, SERIOUS);
+      const clean = trips.filter(t => tripScore(t) >= 90 && sumKeys(t.counts, SERIOUS) === 0);
+      const critical = trips.filter(isCriticalTrip);
+      const d = incentiveDecision(score, serious, trips.length, km, pay.bonusMax, prev.enough ? prev : null);
       return {
-        driver, month, trips: trips.length, km, score, serious, tot, ...d, cutAmt, payable: pay.salary - cutAmt + d.bonus,
+        driver, month, trips: trips.length, km, score, prevScore: prev.enough ? prev.score : null, serious, critical: critical.length, tot, ...d,
+        payable: pay.salary + d.paid, advice: safetyAdvice(driver, month, includeDemo),
         positives: [
           `${clean.length} of ${trips.length} trips excellent (≥90, no serious violation)`,
           `${clean.reduce((s, t) => s + (t.distanceKm || 0), 0).toFixed(1)} km of clean driving`,
-          trips.length ? `Best trip score: ${Math.max(...trips.map(t => t.scores?.overall ?? t.safetyScore))}` : null,
+          trips.length ? `Best trip score: ${Math.max(...trips.map(tripScore))}` : null,
+          prev.enough && trips.length ? `Change vs last month: ${score - prev.score >= 0 ? '+' : ''}${score - prev.score} points` : null,
           serious === 0 && trips.length ? 'Zero serious violations this month' : null
         ].filter(Boolean),
         negatives: [
+          ...(critical.length ? [`Critical (life-threatening) trips: ${critical.length}`] : []),
           ...Object.entries(SERIOUS).filter(([k]) => tot[k]).map(([k, label]) => `${label}: ${tot[k]} (serious)`),
           ...[['harshBrake', 'Harsh braking'], ['harshAccel', 'Rapid acceleration'], ['sharpTurns', 'Sharp turns'], ['abruptLane', 'Abrupt lane changes'],
             ['drifting', 'Lane drifting'], ['uneven', 'Erratic speed'], ['drowsy', 'Drowsiness alerts'], ['flags', 'All passenger flags']]
@@ -2212,6 +2266,12 @@
 
     const inr = v => '₹' + Math.round(v).toLocaleString('en-IN');
 
+    function adviceHtml(a, driver) {
+      if (a.change) return `<div class="p-3 rounded-xl bg-red-600/20 border-2 border-red-500 text-red-200 text-sm font-bold">🚨 Change of driver advised for ${escHtml(driver)}: ${escHtml(a.reasons.join('; '))}. This is repeated life-threatening driving — the safety of your family comes before everything else.</div>`;
+      if (a.watch) return `<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/50 text-amber-200 text-xs font-bold">⚠️ On watch: ${escHtml(a.reasons.join('; '))}. ${CRITICAL_TRIPS_30D} critical trips in 30 days → change of driver advised.</div>`;
+      return '';
+    }
+
     function openSalary() {
       const drivers = [...new Set([...coach.drivers.map(d => d.name), ...loadHistory().map(t => t.driver || 'Unnamed driver')])];
       document.getElementById('payDriver').innerHTML = (drivers.length ? drivers : ['Unnamed driver']).map(d => `<option>${escHtml(d)}</option>`).join('');
@@ -2220,8 +2280,6 @@
       if (!m.value) m.value = monthOf(new Date().toISOString());
       document.getElementById('paySalary').value = driverRec(document.getElementById('payDriver').value)?.salary ?? PAY_DEFAULTS.salary;
       document.getElementById('payBonus').value = pay.bonusMax;
-      document.getElementById('payCap').value = pay.capPct;
-      document.getElementById('payRules').innerHTML = salaryRulesHtml();
       renderSalary();
       openModal('salaryModal');
     }
@@ -2233,44 +2291,54 @@
 
     function salaryRulesHtml() {
       return `<ol class="list-decimal list-inside space-y-1">
-        <li>Only trips recorded live in this app for this driver in the chosen month count. Minimum ${MIN_TRIPS} trips and ${MIN_KM} km, otherwise no change.</li>
+        <li><b>Base salary is never cut.</b> Only the monthly safety incentive (${inr(pay.bonusMax)}) depends on driving.</li>
+        <li>Only trips recorded live in this app for this driver count. Minimum ${MIN_TRIPS} trips and ${MIN_KM} km in the month, otherwise the incentive is paid in full.</li>
         <li>Monthly score = distance-weighted average of trip scores (0–100).</li>
-        <li>Bonus: score ≥ 90 and zero serious violations → ${inr(pay.bonusMax)} (maximum). Score ≥ 85 and zero serious → ${inr(pay.bonusMax / 2)}.</li>
-        <li>Otherwise a cut by score band: ${CUT_BANDS.map(([min, c], i) => i === 0 ? `≥${min}: ${c}%` : `${min ? '≥' + min : '<' + CUT_BANDS[i - 1][0]}: ${c}%`).join(' · ')}.</li>
-        <li>Plus ${PER_SERIOUS_PCT}% per serious violation: ${Object.values(SERIOUS).join(', ')}.</li>
-        <li>Total cut never exceeds ${pay.capPct}% of salary.</li>
-        <li>The driver sees every trip report and can dispute an event before salary day; disputed events judged wrong are removed.</li>
+        <li>Incentive earned by score: ${EARN_BANDS.slice(0, -1).map(([min, pct]) => `≥${min}: ${pct}%`).join(' · ')} · below ${EARN_BANDS[EARN_BANDS.length - 2][0]}: 0%.</li>
+        <li>Minus ${PER_SERIOUS_PCT}% for each serious violation: ${Object.values(SERIOUS).join(', ')}.</li>
+        <li><b>First month below 100%: warning only</b> — penalties recorded, full incentive paid.</li>
+        <li>Later months: the cut applies <b>only if he fails to improve</b>. Improving by ${IMPROVE_POINTS}+ points over last month waives the cut.</li>
+        <li>A trip is <b>critical (life-threatening)</b> if its score is below ${CRITICAL_TRIP_SCORE} or it has 2+ of: ${Object.values(LIFE_THREAT).join(', ')}.</li>
+        <li><b>Change of driver is advised</b> after ${CRITICAL_TRIPS_30D} critical trips within 30 days, or a monthly score below ${CRITICAL_MONTH_SCORE} two months running. Safety of life comes first.</li>
+        <li>The driver sees every trip report and can dispute an event; events judged wrong are removed.</li>
       </ol>`;
     }
 
     function renderSalary() {
-      pay = { salary: Math.max(0, +document.getElementById('paySalary').value || 0), bonusMax: Math.max(0, +document.getElementById('payBonus').value || 0),
-        capPct: Math.min(100, Math.max(0, +document.getElementById('payCap').value || 0)) };
+      pay = { salary: Math.max(0, +document.getElementById('paySalary').value || 0), bonusMax: Math.max(0, +document.getElementById('payBonus').value || 0) };
       const rec = driverRec(document.getElementById('payDriver').value);
       if (rec) rec.salary = pay.salary; // salary is stored per registered driver
       savePrefs();
+      document.getElementById('payRules').innerHTML = salaryRulesHtml();
       const r = monthlyEvaluation(document.getElementById('payDriver').value, document.getElementById('payMonth').value, document.getElementById('payDemo').checked);
       window.lastSalary = r;
-      const head = r.bonus ? `<span class="text-emerald-400">+${inr(r.bonus)} bonus</span>`
-        : r.cutPct ? `<span class="text-red-400">−${r.cutPct}% (−${inr(r.cutAmt)})</span>` : `<span class="text-slate-200">No change</span>`;
+      const head = {
+        full: `<span class="text-emerald-400">Full incentive ${inr(r.paid)}</span>`,
+        improved: `<span class="text-emerald-400">Improved — full incentive ${inr(r.paid)}</span>`,
+        warning: `<span class="text-amber-400">Warning — full incentive ${inr(r.paid)}</span>`,
+        cut: `<span class="text-red-400">Incentive ${inr(r.paid)} of ${inr(pay.bonusMax)}</span>`,
+        nodata: `<span class="text-slate-200">Full incentive ${inr(r.paid)} (not enough data)</span>`
+      }[r.status];
       const li = (arr, cls) => arr.length ? arr.map(t => `<li class="${cls}">${escHtml(t)}</li>`).join('') : '<li class="text-slate-500">None</li>';
       document.getElementById('payResult').innerHTML = `
+        ${adviceHtml(r.advice, r.driver)}
         <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 flex justify-between items-center gap-3">
           <div>
-            <div class="text-[11px] uppercase tracking-wider text-slate-400">Suggested for ${escHtml(r.driver)} · ${r.month}</div>
-            <div class="text-2xl font-extrabold font-mono">${head}</div>
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">${escHtml(r.driver)} · ${r.month}</div>
+            <div class="text-xl font-extrabold font-mono">${head}</div>
             <div class="text-xs text-slate-400 mt-1">${escHtml(r.reason)}</div>
           </div>
           <div class="text-right shrink-0">
-            <div class="text-[11px] uppercase text-slate-400">Payable</div>
+            <div class="text-[11px] uppercase text-slate-400">Pay</div>
             <div class="text-xl font-extrabold font-mono text-white">${inr(r.payable)}</div>
-            <div class="text-[11px] text-slate-400">of ${inr(pay.salary)}</div>
+            <div class="text-[11px] text-slate-400">${inr(pay.salary)} + ${inr(r.paid)}</div>
           </div>
         </div>
-        <div class="grid grid-cols-3 gap-2 text-center text-xs font-mono">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs font-mono">
           <div class="p-2 rounded-lg bg-[#070a0f] border border-slate-800"><div class="text-slate-500 text-[10px]">MONTH SCORE</div><div class="text-white font-bold">${r.trips ? r.score + ' (' + gradeOf(r.score) + ')' : '—'}</div></div>
+          <div class="p-2 rounded-lg bg-[#070a0f] border border-slate-800"><div class="text-slate-500 text-[10px]">LAST MONTH</div><div class="text-white font-bold">${r.prevScore ?? '—'}</div></div>
           <div class="p-2 rounded-lg bg-[#070a0f] border border-slate-800"><div class="text-slate-500 text-[10px]">TRIPS / KM</div><div class="text-white font-bold">${r.trips} / ${r.km.toFixed(1)}</div></div>
-          <div class="p-2 rounded-lg bg-[#070a0f] border border-slate-800"><div class="text-slate-500 text-[10px]">SERIOUS</div><div class="${r.serious ? 'text-red-400' : 'text-emerald-400'} font-bold">${r.serious}</div></div>
+          <div class="p-2 rounded-lg bg-[#070a0f] border border-slate-800"><div class="text-slate-500 text-[10px]">SERIOUS / CRITICAL</div><div class="${r.serious || r.critical ? 'text-red-400' : 'text-emerald-400'} font-bold">${r.serious} / ${r.critical}</div></div>
         </div>
         <div class="grid sm:grid-cols-2 gap-3 text-xs">
           <div><div class="font-bold text-emerald-400 mb-1">✔ Positives</div><ul class="space-y-0.5 list-disc list-inside">${li(r.positives, 'text-slate-300')}</ul></div>
@@ -2282,8 +2350,9 @@
       const r = window.lastSalary;
       if (!r) return;
       const text = `Monthly driving evaluation — ${r.driver}, ${r.month}\n` +
-        `Score ${r.trips ? r.score : '—'} · ${r.trips} trips · ${r.km.toFixed(1)} km · serious violations ${r.serious}\n` +
-        `Result: ${r.bonus ? '+' + inr(r.bonus) + ' bonus' : r.cutPct ? '−' + r.cutPct + '% (−' + inr(r.cutAmt) + ')' : 'no change'} → payable ${inr(r.payable)} of ${inr(pay.salary)}\n${r.reason}\n\n` +
+        (r.advice.change ? `🚨 CHANGE OF DRIVER ADVISED: ${r.advice.reasons.join('; ')}\n` : '') +
+        `Score ${r.trips ? r.score : '—'} (last month ${r.prevScore ?? '—'}) · ${r.trips} trips · ${r.km.toFixed(1)} km · serious ${r.serious} · critical trips ${r.critical}\n` +
+        `Pay: ${inr(pay.salary)} salary + ${inr(r.paid)} incentive = ${inr(r.payable)}\n${r.reason}\n\n` +
         `Positives:\n${r.positives.map(t => '• ' + t).join('\n')}\n\nNegatives:\n${(r.negatives.length ? r.negatives : ['None']).map(t => '• ' + t).join('\n')}`;
       if (navigator.share) { try { await navigator.share({ title: 'Monthly driving evaluation', text }); } catch (_) {} return; }
       await navigator.clipboard.writeText(text);
@@ -2335,6 +2404,7 @@
           <button onclick="selectDriver(coach.drivers[${i}].name)" class="flex-1 text-left px-3 py-2.5 rounded-xl border text-sm font-bold transition
             ${d.name === coach.driver ? 'bg-cyan-500/15 border-cyan-500/50 text-cyan-200' : 'bg-slate-900/80 border-slate-800 text-white hover:bg-slate-800'}">
             🧑‍✈️ ${escHtml(d.name)} <span class="text-xs font-mono text-slate-400 ml-1">${inr(d.salary)}/month</span>
+            ${safetyAdvice(d.name, monthOf(new Date().toISOString()), false).change ? '<span class="block text-[11px] text-red-400">🚨 Repeated life-threatening driving — change advised</span>' : ''}
           </button>
           <button onclick="removeDriver(${i})" title="Remove driver" class="px-2.5 py-2 rounded-lg text-xs text-slate-500 hover:text-red-400 border border-slate-800">✕</button>
         </div>`).join('');
@@ -2347,6 +2417,33 @@
       if (coach.drivers.length === 1) coach.driver = coach.drivers[0].name;
       else openDriverModal(); // none → register; several → pick (last one highlighted)
       renderDriverChip();
+    }
+
+    // =========================================================================
+    // 19. APP UPDATE — keep the installed app in sync with GitHub
+    // =========================================================================
+    const APP_VERSION = '2026.12.20-5'; // bump on every release
+
+    async function checkForUpdate(silent = true) {
+      try {
+        const html = await (await fetch('index.html?check=' + Date.now(), { cache: 'no-store' })).text();
+        const latest = /APP_VERSION = '([^']+)'/.exec(html)?.[1];
+        const newer = latest && latest !== APP_VERSION;
+        document.getElementById('updateDot').classList.toggle('hidden', !newer);
+        if (newer) showToast(`Update available (${latest}) — tap ⟳ Update`, 'info');
+        else if (!silent) showToast(`You have the latest version (${APP_VERSION})`, 'success');
+        return newer;
+      } catch (_) { if (!silent) showToast('Offline — cannot check for updates', 'warn'); return false; }
+    }
+
+    async function updateApp() {
+      if (state.running) { showToast('Stop the trip first, then update', 'warn'); return; }
+      showToast('Updating…', 'info');
+      // Trips, drivers and settings live in localStorage and are kept; only cached app files are refreshed
+      if ('caches' in window) for (const k of await caches.keys()) await caches.delete(k);
+      const reg = await navigator.serviceWorker?.getRegistration();
+      if (reg) await reg.update().catch(() => {});
+      location.replace(location.pathname + '?v=' + Date.now());
     }
 
     // =========================================================================
@@ -2371,13 +2468,15 @@
       console.assert(swings([50, 60, 50, 60, 50, 60]) === 4, 'swing at speed');
       console.assert(swings([50, 0, 50, 0, 50]) === 0, 'stop-and-go ignored');
 
-      const cfg = { salary: 15000, bonusMax: 1000, capPct: 10 };
-      console.assert(salaryDecision(92, 0, 10, 100, cfg).bonus === 1000, 'full bonus');
-      console.assert(salaryDecision(86, 0, 10, 100, cfg).bonus === 500, 'half bonus');
-      console.assert(salaryDecision(92, 1, 10, 100, cfg).cutPct === 0.5, 'serious kills bonus, adds 0.5%');
-      console.assert(salaryDecision(80, 2, 10, 100, cfg).cutPct === 3, 'band 2% + 2×0.5%');
-      console.assert(salaryDecision(40, 30, 10, 100, cfg).cutPct === 10, 'cap');
-      console.assert(salaryDecision(95, 0, 3, 100, cfg).bonus === 0 && salaryDecision(40, 9, 10, 10, cfg).cutPct === 0, 'too little data → no change');
+      const ok = { score: 80, enough: true };
+      console.assert(incentiveDecision(92, 0, 10, 100, 1000, ok).paid === 1000, 'excellent → full');
+      console.assert(incentiveDecision(70, 2, 10, 100, 1000, null).status === 'warning', 'first bad month → warning only');
+      console.assert(incentiveDecision(86, 0, 10, 100, 1000, ok).status === 'improved', '+6 points → cut waived');
+      const cut = incentiveDecision(78, 1, 10, 100, 1000, ok);
+      console.assert(cut.status === 'cut' && cut.paid === 500, 'no improvement → 60% − 10% = ₹500');
+      console.assert(incentiveDecision(40, 9, 10, 100, 1000, ok).paid === 0, 'never below zero');
+      console.assert(incentiveDecision(40, 9, 3, 100, 1000, ok).paid === 1000, 'too little data → full');
+      console.assert(isCriticalTrip({ safetyScore: 80, counts: { excessive: 1, phone: 1 } }) && !isCriticalTrip({ safetyScore: 80, counts: { excessive: 1 } }), 'critical trip rule');
 
       const savedDist = state.distanceKm, savedChild = coach.childMode;
       coach.childMode = false; state.distanceKm = 0; resetCoach();
