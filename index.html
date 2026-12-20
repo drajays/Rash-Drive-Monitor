@@ -194,6 +194,11 @@
         <button onclick="injectDemoEvent('swerve')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/40 text-amber-200 transition">Sharp Swerve</button>
         <button onclick="injectDemoEvent('pothole')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-purple-500/20 hover:bg-purple-500/35 border border-purple-500/40 text-purple-200 transition">Pothole Hit</button>
         <button onclick="injectDemoEvent('overspeed')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/40 text-rose-200 transition">Overspeed</button>
+        <button onclick="injectDemoEvent('breaker')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-purple-500/20 hover:bg-purple-500/35 border border-purple-500/40 text-purple-200 transition">Breaker Fast</button>
+        <button onclick="injectDemoEvent('signal')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/40 text-rose-200 transition">Signal Ahead</button>
+        <button onclick="injectDemoEvent('weave')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/40 text-amber-200 transition">Weaving</button>
+        <button onclick="injectDemoEvent('drift')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/40 text-amber-200 transition">Lane Drift</button>
+        <button onclick="injectDemoEvent('uneven')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-500/40 text-cyan-200 transition">Uneven Speed</button>
       </div>
 
       <!-- Export Controls -->
@@ -401,7 +406,7 @@
         <!-- Passenger Quick Manual Flag Bar -->
         <div class="mt-3 pt-3 border-t border-slate-800/80">
           <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Back-Seat Passenger Quick Flag</div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
             <button onclick="flagManualIncident('Tailgating')"
               class="py-2.5 px-2 rounded-xl text-xs font-bold bg-red-500/15 hover:bg-red-500/30 border border-red-500/40 text-red-200 transition active:scale-95">
               🚗 Tailgating
@@ -417,6 +422,10 @@
             <button onclick="flagManualIncident('Red Light Jump')"
               class="py-2.5 px-2 rounded-xl text-xs font-bold bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 transition active:scale-95">
               🚦 Signal Jump
+            </button>
+            <button onclick="flagManualIncident('Lane Drift')"
+              class="py-2.5 px-2 rounded-xl text-xs font-bold bg-sky-500/15 hover:bg-sky-500/30 border border-sky-500/40 text-sky-200 transition active:scale-95">
+              ↔️ Lane Drift
             </button>
           </div>
         </div>
@@ -443,33 +452,23 @@
 
   <!-- Settings Modal -->
   <div id="settingsModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="telemetry-card rounded-2xl max-w-md w-full p-5 space-y-4">
+    <div class="telemetry-card rounded-2xl max-w-md w-full p-5 space-y-4 max-h-[88vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-        <h2 class="text-base font-bold text-white">Detection Sensitivity Thresholds</h2>
+        <h2 class="text-base font-bold text-white">Settings & Driver Profile</h2>
         <button onclick="closeModal('settingsModal')" class="text-slate-400 hover:text-white text-lg">✕</button>
       </div>
-      <div class="space-y-3 text-xs">
-        <div>
-          <div class="flex justify-between mb-1">
-            <label class="text-slate-300 font-semibold">Harsh Braking / Accel (G)</label>
-            <span id="lblThreshBrake" class="font-mono text-cyan-400 font-bold">0.45 G</span>
-          </div>
-          <input id="threshBrake" type="range" min="0.25" max="1.0" step="0.05" value="0.45" oninput="updateThresholds()" class="w-full accent-cyan-400" />
+      <label class="block text-xs">
+        <span class="text-slate-300 font-semibold">Driver name (for per-driver history)</span>
+        <input id="driverName" type="text" maxlength="40" placeholder="e.g. Ramesh (school cab)" oninput="setDriverName(this.value)"
+          class="mt-1 w-full bg-[#070a0f] border border-[#1c2536] rounded-lg px-3 py-2 text-white focus:outline-none focus:border-cyan-500" />
+      </label>
+      <div class="space-y-2 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="text-slate-300 font-semibold">Editing profile: <b id="profName" class="text-cyan-300">Adult</b></span>
+          <button onclick="resetProfile()" class="text-[11px] text-slate-400 hover:text-white underline">Reset to recommended</button>
         </div>
-        <div>
-          <div class="flex justify-between mb-1">
-            <label class="text-slate-300 font-semibold">Sharp Turn / Swerve (G)</label>
-            <span id="lblThreshSwerve" class="font-mono text-amber-400 font-bold">0.45 G</span>
-          </div>
-          <input id="threshSwerve" type="range" min="0.25" max="1.0" step="0.05" value="0.45" oninput="updateThresholds()" class="w-full accent-amber-400" />
-        </div>
-        <div>
-          <div class="flex justify-between mb-1">
-            <label class="text-slate-300 font-semibold">Severe Pothole / Bump (G)</label>
-            <span id="lblThreshBump" class="font-mono text-purple-400 font-bold">0.65 G</span>
-          </div>
-          <input id="threshBump" type="range" min="0.35" max="1.5" step="0.05" value="0.65" oninput="updateThresholds()" class="w-full accent-purple-400" />
-        </div>
+        <p class="text-[11px] text-slate-500">Switch Adult ↔ Child with the 👶 button in the header. Each profile keeps its own values.</p>
+        <div id="profileEditor" class="space-y-3"></div>
       </div>
       <div class="pt-3 border-t border-slate-800 space-y-2 text-xs">
         <label class="flex items-center gap-2 text-slate-300 cursor-pointer">
@@ -893,6 +892,14 @@
           } else if (ds.eventOverride === 'overspeed') {
             ds.targetSpeed = state.speedLimit + 24;
             gy = 0.28;
+          } else if (ds.eventOverride === 'breaker') {
+            gz = 0.95;
+          } else if (ds.eventOverride === 'weave') {
+            gx = (Math.floor(ds.eventTicks / 2) % 2 ? 1 : -1) * 0.32;
+          } else if (ds.eventOverride === 'drift') {
+            gx = Math.sin(Date.now() / 600) * 0.14; // constant small corrections, below lane-change level
+          } else if (ds.eventOverride === 'uneven') {
+            ds.targetSpeed = state.speedLimit * 0.7 + (Math.floor(ds.eventTicks / 20) % 2 ? 12 : -12);
           }
           if (ds.eventTicks === 0) ds.eventOverride = null;
         } else {
@@ -922,6 +929,7 @@
         state.routePoints.push({ t: Date.now(), lat: newLat, lng: newLng, speed: Math.round(newSpeed) });
 
         processSpeed(newSpeed, 0.15);
+        checkPasses();
         maybeFetchRoadInfo();
         processGForces(gx, gy, gz);
       }, 150);
@@ -929,23 +937,21 @@
 
     function injectDemoEvent(type) {
       if (state.mode !== 'demo') return;
-      state.demoState.eventOverride = type;
-      state.demoState.eventTicks = type === 'overspeed' ? 14 : 5;
+      const ds = state.demoState;
+      if (type === 'signal') { // place a traffic signal 60 m ahead on the current heading
+        const rad = ds.bearing * Math.PI / 180;
+        osm.signals.push([ds.lat + 0.06 / 111 * Math.cos(rad), ds.lng + 0.06 / (111 * Math.cos(ds.lat * Math.PI / 180)) * Math.sin(rad)]);
+        showToast('Simulating: SIGNAL 60 m AHEAD', 'warn');
+        return;
+      }
+      ds.eventOverride = type;
+      ds.eventTicks = { overspeed: 14, breaker: 2, weave: 16, drift: 170, uneven: 140 }[type] ?? 5;
       showToast(`Simulating: ${type.toUpperCase()}`, 'warn');
     }
 
     // =========================================================================
     // 8. INCIDENT LOGGING & SAFETY SCORE
     // =========================================================================
-    function flagManualIncident(label) {
-      if (!state.running) {
-        showToast('Start Live Sensors or Demo Mode first to log flags', 'warn');
-        return;
-      }
-      logRashEvent(`Manual Flag: ${label}`, `${Math.round(state.speed)} km/h`, 'high', 1000);
-      showToast(`Flagged: ${label}`, 'warn');
-    }
-
     function clearIncidents() {
       state.incidents = [];
       incidentLayerGroup.clearLayers();
@@ -1160,15 +1166,6 @@
     // =========================================================================
     // 10. SETTINGS, EXPORT (JSON/CSV) & LOCALSTORAGE HISTORY
     // =========================================================================
-    function updateThresholds() {
-      state.thresholds.brake = parseFloat(document.getElementById('threshBrake').value);
-      state.thresholds.swerve = parseFloat(document.getElementById('threshSwerve').value);
-      state.thresholds.bump = parseFloat(document.getElementById('threshBump').value);
-      document.getElementById('lblThreshBrake').textContent = `${state.thresholds.brake.toFixed(2)} G`;
-      document.getElementById('lblThreshSwerve').textContent = `${state.thresholds.swerve.toFixed(2)} G`;
-      document.getElementById('lblThreshBump').textContent = `${state.thresholds.bump.toFixed(2)} G`;
-    }
-
     function buildTripReport() {
       return {
         app: 'Rash Drive Monitor',
@@ -1232,12 +1229,19 @@
         container.innerHTML = `<div class="text-center py-8 text-xs text-slate-500 font-mono">No saved trips yet.</div>`;
         return;
       }
-      container.innerHTML = history.map((t, idx) => `
+      const byDriver = {};
+      history.forEach(t => (byDriver[t.driver || 'Unnamed driver'] ??= []).push(t.scores?.overall ?? t.safetyScore));
+      const drivers = Object.entries(byDriver).map(([name, sc]) => {
+        const avg = Math.round(sc.reduce((a, b) => a + b, 0) / sc.length);
+        return `<div class="flex justify-between p-2 rounded-lg bg-[#070a0f] border border-slate-800"><span class="font-bold text-white">${escHtml(name)}</span>
+          <span class="font-mono text-slate-300">${sc.length} trip${sc.length > 1 ? 's' : ''} · avg <b class="${avg >= 85 ? 'text-emerald-400' : avg >= 70 ? 'text-amber-400' : 'text-red-400'}">${avg}</b> (${gradeOf(avg)}) · last: ${sc.slice(0, 5).join(', ')}</span></div>`;
+      }).join('');
+      container.innerHTML = `<div class="space-y-1.5 text-xs mb-3"><div class="text-[11px] font-bold uppercase tracking-wider text-cyan-400">Driver ratings</div>${drivers}</div>` + history.map((t, idx) => `
         <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div>
-            <div class="font-bold text-white">${new Date(t.startTime).toLocaleString()} <span class="text-[10px] font-mono text-cyan-400 uppercase ml-1">[${t.mode}]</span></div>
+            <div class="font-bold text-white">${new Date(t.startTime).toLocaleString()} <span class="text-[10px] font-mono text-cyan-400 uppercase ml-1">[${t.mode}]</span> <span class="text-slate-300">${escHtml(t.driver || '')}</span></div>
             <div class="font-mono text-slate-400 mt-1">
-              Score: <b class="text-emerald-400">${t.safetyScore}/100</b> &bull; Max: ${t.maxSpeedKmh} km/h &bull; Dist: ${t.distanceKm} km &bull; Events: <b class="text-red-400">${t.incidentCount}</b>
+              Score: <b class="text-emerald-400">${t.safetyScore}/100 (${gradeOf(t.safetyScore)})</b> &bull; Max: ${t.maxSpeedKmh} km/h &bull; Dist: ${t.distanceKm} km &bull; Events: <b class="text-red-400">${t.incidentCount}</b>
             </div>
           </div>
           <button onclick="exportHistoryItem(${idx})" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-semibold">⬇ JSON</button>
@@ -1394,6 +1398,7 @@
       carMarker.setLatLng([latitude, longitude]);
       if (state.routePoints.length === 0) map.setView([latitude, longitude], 16);
       state.routePoints.push({ t, lat: latitude, lng: longitude, speed: Math.round(kmh) });
+      checkPasses();
       maybeFetchRoadInfo();
     }
 
@@ -1412,7 +1417,7 @@
     // =========================================================================
     // 13. ROAD INTELLIGENCE — OpenStreetMap speed limits & school zones (free)
     // =========================================================================
-    const osm = { enabled: true, limitMode: 'auto', name: null, limit: null, source: null, school: false, busy: false, lastLat: null, lastLng: null, lastT: 0 };
+    const osm = { enabled: true, limitMode: 'auto', name: null, limit: null, source: null, school: false, signals: [], breakers: [], busy: false, lastLat: null, lastLng: null, lastT: 0 };
     // Generic fallbacks (km/h) when OSM has no maxspeed tag — tune per country
     const ROAD_DEFAULT_KMH = { motorway: 100, trunk: 80, primary: 60, secondary: 50, tertiary: 50, unclassified: 40, residential: 30, living_street: 20 };
     // Free public servers, tried in order (they get overloaded; a bad reply just falls through to the next)
@@ -1437,7 +1442,7 @@
       // Mark before fetching so offline/failed queries are throttled too
       Object.assign(osm, { busy: true, lastLat: state.lat, lastLng: state.lng, lastT: now });
       const p = `${state.lat.toFixed(5)},${state.lng.toFixed(5)}`;
-      const q = `[out:json][timeout:8];(way(around:25,${p})[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)(_link)?$"];nwr(around:200,${p})[amenity~"^(school|kindergarten)$"];);out tags;`;
+      const q = `[out:json][timeout:8];(way(around:25,${p})[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)(_link)?$"];nwr(around:200,${p})[amenity~"^(school|kindergarten)$"];node(around:400,${p})[highway=traffic_signals];node(around:400,${p})[traffic_calming~"^(bump|hump|table|cushion|yes)$"];);out tags center;`;
       try {
         let data = null;
         for (const url of OVERPASS) {
@@ -1455,6 +1460,9 @@
           }
           const had = osm.school;
           osm.school = data.elements.some(el => el.tags?.amenity);
+          const pts = f => data.elements.filter(el => el.type === 'node' && f(el.tags)).map(el => [el.lat, el.lon]);
+          osm.signals = pts(t => t.highway === 'traffic_signals');
+          osm.breakers = pts(t => t.traffic_calming);
           if (!had && osm.school) showToast('🏫 School zone nearby', 'warn');
         }
       } finally {
@@ -1464,10 +1472,11 @@
     }
 
     function refreshLimit() {
-      const base = osm.limitMode === 'auto' ? (osm.limit || 50) : osm.limitMode;
-      state.speedLimit = coach.childMode ? Math.round(base * 0.9) : base; // child on board: warn 10% earlier
-      const src = osm.limitMode !== 'auto' ? 'manual' : osm.limit ? osm.source : 'default';
-      document.getElementById('roadLimit').textContent = `${state.speedLimit} km/h (${src})${coach.childMode ? ' · kids −10%' : ''}`;
+      // Enforced limit = the lower of the road's limit and the profile's max speed (unknown road → profile max)
+      const road = osm.limitMode === 'auto' ? osm.limit : osm.limitMode, cap = prof().maxSpeed;
+      state.speedLimit = road ? Math.min(road, cap) : cap;
+      const src = road && road <= cap ? (osm.limitMode === 'auto' ? osm.source : 'manual') : `${coach.childMode ? 'child' : 'adult'} max`;
+      document.getElementById('roadLimit').textContent = `${state.speedLimit} km/h (${src})`;
       document.getElementById('roadName').textContent = osm.name || '--';
       document.getElementById('schoolTag').classList.toggle('hidden', !osm.school);
     }
@@ -1479,36 +1488,104 @@
     }
 
     function resetRoad() {
-      Object.assign(osm, { lastLat: null, lastLng: null, lastT: 0, school: false });
+      Object.assign(osm, { lastLat: null, lastLng: null, lastT: 0, school: false, signals: [], breakers: [] });
       refreshLimit();
     }
 
     // =========================================================================
-    // 14. COACH — scoring, early warnings, voice, child mode, report card
+    // 14. DRIVER PROFILES — Adult / Child, every threshold editable in Settings
     // =========================================================================
-    const coach = {
-      childMode: false, voiceEnabled: true,
-      pen: { speed: 0, brake: 0, corner: 0, smooth: 0, flag: 0 },
-      hSum: 0, hN: 0,
-      scores: { overall: 100, speed: 100, brake: 100, corner: 100, comfort: 100 },
-      overSince: null, lastSpeed: 0, lastSpoken: {}
+    // Defaults from published practice:
+    //  - Insurance telematics flag harsh braking ≈0.30–0.35 G (7 mph/s ≈ 0.32 G), harsh accel ≈0.30 G, cornering ≈0.35–0.40 G.
+    //  - Passenger-comfort studies put comfortable accel/braking below ≈0.15–0.2 G → child profile sits close to that.
+    //  - Indian speed humps (IRC:99-2018) are designed to be crossed at ≈25 km/h.
+    const PROFILE_DEFAULTS = {
+      adult: { maxSpeed: 80, brake: 0.32, accel: 0.30, swerve: 0.35, laneG: 0.15, wanderG: 0.08, bump: 0.60, breakerKmh: 25, junctionKmh: 40, swingKmh: 8 },
+      child: { maxSpeed: 60, brake: 0.25, accel: 0.22, swerve: 0.25, laneG: 0.12, wanderG: 0.06, bump: 0.45, breakerKmh: 15, junctionKmh: 30, swingKmh: 6 }
     };
+    // [key, label, unit, min, max, step, hint]
+    const PROFILE_FIELDS = [
+      ['maxSpeed', 'Max speed allowed', 'km/h', 30, 140, 5, 'Hard cap. The lower of this and the road limit is enforced.'],
+      ['brake', 'Harsh braking', 'G', 0.15, 0.8, 0.01, 'Insurer telematics flag ≈0.32 G.'],
+      ['accel', 'Harsh acceleration', 'G', 0.15, 0.8, 0.01, 'Typical flag ≈0.30 G.'],
+      ['swerve', 'Sharp turn / swerve', 'G', 0.15, 0.8, 0.01, 'Typical flag ≈0.35–0.40 G.'],
+      ['laneG', 'Lane-change pulse', 'G', 0.08, 0.4, 0.01, 'Sideways G on a straight road that counts as a lane change.'],
+      ['wanderG', 'Lane drift tolerance', 'G', 0.03, 0.2, 0.01, 'Average sideways G on straight road above this = poor lane keeping.'],
+      ['bump', 'Impact / bump', 'G', 0.3, 1.5, 0.05, 'Vertical jolt that counts as a bump or pothole hit.'],
+      ['breakerKmh', 'Speed-breaker max speed', 'km/h', 5, 40, 1, 'Crossing a breaker faster than this is penalised (IRC design ≈25).'],
+      ['junctionKmh', 'Signal junction max speed', 'km/h', 10, 70, 5, 'Crossing a mapped traffic signal faster than this is penalised.'],
+      ['swingKmh', 'Uneven-speed swing', 'km/h', 3, 20, 1, 'Speed up/down swings this large, 4+ within a minute = erratic speed.']
+    ];
+    let profiles = structuredClone(PROFILE_DEFAULTS);
+    const prof = () => profiles[coach.childMode ? 'child' : 'adult'];
 
-    function logRashEvent(type, valueStr, severity = 'medium', cooldownMs = 3000, cat = 'flag', weight) {
+    function applyProfile() {
+      const p = prof();
+      state.thresholds = { brake: p.brake, swerve: p.swerve, bump: p.bump };
+      refreshLimit();
+    }
+
+    function renderProfileEditor() {
+      const p = prof();
+      document.getElementById('profName').textContent = coach.childMode ? '👶 Child on board' : 'Adult';
+      document.getElementById('driverName').value = coach.driver;
+      document.getElementById('profileEditor').innerHTML = PROFILE_FIELDS.map(([k, label, unit, min, max, step, hint]) => `
+        <div>
+          <div class="flex justify-between mb-1"><label class="text-slate-300 font-semibold">${label}</label><span id="pv_${k}" class="font-mono text-cyan-400 font-bold">${p[k]} ${unit}</span></div>
+          <input type="range" min="${min}" max="${max}" step="${step}" value="${p[k]}" oninput="setProfileValue('${k}', this.value, '${unit}')" class="w-full accent-cyan-400" />
+          <div class="text-[10px] text-slate-500">${hint}</div>
+        </div>`).join('');
+    }
+
+    function setProfileValue(k, v, unit) {
+      prof()[k] = Number(v);
+      document.getElementById('pv_' + k).textContent = `${v} ${unit}`;
+      applyProfile();
+      savePrefs();
+    }
+
+    function resetProfile() {
+      profiles[coach.childMode ? 'child' : 'adult'] = structuredClone(PROFILE_DEFAULTS[coach.childMode ? 'child' : 'adult']);
+      applyProfile(); savePrefs(); renderProfileEditor();
+      showToast('Profile reset to recommended values', 'info');
+    }
+
+    // =========================================================================
+    // 15. COACH — detection, scoring, early warnings, voice, evaluation
+    // =========================================================================
+    const CATS = ['speed', 'brake', 'corner', 'lane', 'consistency', 'rules', 'smooth'];
+    const OVER_TOL_KMH = 3; // GPS speed is ±1–2 km/h: don't punish noise
+    const FLAGS = { // manual passenger flags: [category, weight]
+      'Tailgating': ['rules', 5], 'Phone Usage': ['rules', 6], 'Wrong Overtake': ['rules', 6],
+      'Red Light Jump': ['rules', 8], 'Lane Drift': ['lane', 4]
+    };
+    const freshTrip = () => ({
+      pen: Object.fromEntries(CATS.map(c => [c, 0])), hSum: 0, hN: 0,
+      scores: { overall: 100, speed: 100, brake: 100, corner: 100, lane: 100, consistency: 100, rules: 100, comfort: 100 },
+      overSince: null, lastSpeed: 0, lastSpoken: {},
+      stats: { overSec: 0, maxOver: 0, movingSec: 0, straightSec: 0, driftSec: 0, laneChanges: 0, signals: 0, signalsFast: 0, breakers: 0, breakersFast: 0, speedSwings: 0 },
+      lane: { sign: 0, t: 0, peak: 0, changes: [], rev: [], absSum: 0, n: 0, win: [] },
+      swing: { ext: null, dir: 0, times: [] },
+      pass: { signal: null, breaker: null },
+      hdgHist: []
+    });
+    const coach = { childMode: false, voiceEnabled: true, driver: '', ...freshTrip() };
+
+    function logRashEvent(type, valueStr, severity = 'medium', cooldownMs = 3000, cat = 'rules', weight) {
       const now = Date.now();
       if (state.lastEventTime[type] && now - state.lastEventTime[type] < cooldownMs) return;
       state.lastEventTime[type] = now;
       coach.pen[cat] += weight ?? (severity === 'high' ? 5 : 3);
 
       const incident = {
-        id: now, time: new Date().toLocaleTimeString(), type, value: valueStr, severity,
+        id: now, time: new Date().toLocaleTimeString(), type, value: valueStr, severity, cat,
         lat: state.lat ? state.lat.toFixed(5) : 'N/A', lng: state.lng ? state.lng.toFixed(5) : 'N/A',
         speed: Math.round(state.speed)
       };
       state.incidents.unshift(incident);
       playBeep(severity === 'high' ? 920 : 660, 0.18, 'sawtooth');
-      // Voice only for sensed manoeuvres: overspeed has its own coach line; manual flags stay discreet
-      if (severity === 'high' && (cat === 'brake' || cat === 'corner')) speak(`${type}.${coach.childMode ? ' Children on board.' : ''}`, 'evt', 6000);
+      // Voice only for sensed manoeuvres (overspeed has its own coach line; manual flags stay discreet)
+      if (severity === 'high' && !type.startsWith('Manual') && cat !== 'speed') speak(`${type}.${coach.childMode ? ' Children on board.' : ''}`, 'evt', 6000);
 
       if (state.lat && state.lng) {
         L.circleMarker([state.lat, state.lng], {
@@ -1520,16 +1597,27 @@
       updateTelemetryUI();
     }
 
+    function flagManualIncident(label) {
+      if (!state.running) { showToast('Start Live Sensors or Demo Mode first to log flags', 'warn'); return; }
+      const [cat, w] = FLAGS[label] || ['rules', 5];
+      logRashEvent(`Manual Flag: ${label}`, `${Math.round(state.speed)} km/h`, 'high', 1000, cat, w);
+      showToast(`Flagged: ${label}`, 'warn');
+    }
+
     function processSpeed(kmh, dtSec = 0) {
       state.speed = Math.max(0, kmh);
       if (state.speed > state.maxSpeed) state.maxSpeed = state.speed;
       if (state.speed > 1) { state.speedSum += state.speed; state.speedSamples++; }
 
+      const lim = state.speedLimit, over = state.speed - lim;
       const speedCard = document.getElementById('speedCard');
-      if (state.speed > state.speedLimit) {
+      if (over > OVER_TOL_KMH) {
         speedCard.classList.add('overspeed-flash');
-        coach.pen.speed += (dtSec / 10) * (1 + (state.speed / state.speedLimit - 1) * 5); // time-based: longer & further over costs more
-        logRashEvent('Overspeeding', `${Math.round(state.speed)} km/h (Limit ${state.speedLimit})`, 'high', 8000, 'speed', 0);
+        coach.stats.overSec += dtSec;
+        coach.stats.maxOver = Math.max(coach.stats.maxOver, over);
+        coach.pen.speed += (dtSec / 10) * (1 + (over / lim) * 5); // longer and further over costs more
+        logRashEvent('Overspeeding', `${Math.round(state.speed)} km/h (Limit ${lim})`, 'high', 8000, 'speed', 0);
+        if (over > lim * 0.2) logRashEvent('Excessive Overspeed (>20%)', `${Math.round(state.speed)} km/h in ${lim}`, 'high', 20000, 'speed', 4);
       } else {
         speedCard.classList.remove('overspeed-flash');
       }
@@ -1551,15 +1639,139 @@
       if (gTrail.length > 18) gTrail.shift();
 
       if (state.speed > 8) { // ignore phone handling while parked / walking
-        const k = coach.childMode ? 0.8 : 1, T = state.thresholds;
-        if (gy < -T.brake * k) logRashEvent('Harsh Braking', `${Math.abs(gy).toFixed(2)} G`, 'high', 3500, 'brake');
-        else if (gy > T.brake * k) logRashEvent('Rapid Acceleration', `+${gy.toFixed(2)} G`, 'medium', 3500, 'brake');
-        if (Math.abs(gx) > T.swerve * k) logRashEvent(`Sharp ${gx > 0 ? 'Right' : 'Left'} Swerve`, `${Math.abs(gx).toFixed(2)} G`, 'high', 3500, 'corner');
-        if (Math.abs(gz) > T.bump * k) logRashEvent('Severe Pothole / Impact', `${Math.abs(gz).toFixed(2)} G`, 'medium', 3000, 'smooth', 1.5);
+        const p = prof(), spd = Math.round(state.speed);
+        if (gy < -p.brake) logRashEvent('Harsh Braking', `${Math.abs(gy).toFixed(2)} G @ ${spd} km/h`, 'high', 3500, 'brake');
+        else if (gy > p.accel) logRashEvent('Rapid Acceleration', `+${gy.toFixed(2)} G`, 'medium', 3500, 'brake');
+        if (Math.abs(gx) > p.swerve) logRashEvent(`Sharp ${gx > 0 ? 'Right' : 'Left'} Swerve`, `${Math.abs(gx).toFixed(2)} G @ ${spd} km/h`, 'high', 3500, 'corner');
+        if (Math.abs(gz) > p.bump) {
+          // A jolt taken fast is the driver's fault (breaker/pothole not slowed for); a slow one is just the road
+          if (state.speed > p.breakerKmh * 1.5) logRashEvent('Bump / Speed Breaker Hit Fast', `${Math.abs(gz).toFixed(2)} G @ ${spd} km/h`, 'high', 3000, 'rules', 4);
+          else logRashEvent('Rough Road / Pothole', `${Math.abs(gz).toFixed(2)} G`, 'medium', 3000, 'smooth', 1);
+        }
+        laneStep(gx);
         coach.hSum += Math.hypot(gx, gy);
         coach.hN++;
       }
       updateTelemetryUI();
+    }
+
+    // ---- Lane behaviour: a phone can't see lane lines, but lane changes and drift show as sideways
+    //      acceleration while the GPS heading stays straight.
+    function headingSteady(sec, maxDeg = 12) {
+      const h = coach.hdgHist.slice(-sec).filter(v => v != null);
+      if (h.length < 2) return true;
+      return h.every(v => Math.abs(((v - h[h.length - 1] + 540) % 360) - 180) < maxDeg);
+    }
+
+    function laneStep(gx) {
+      const p = prof(), L = coach.lane, now = Date.now(), a = Math.abs(gx);
+      if (state.speed < 25) return;
+      L.absSum += a; L.n++;
+      if (a <= p.laneG) return;
+      const sgn = Math.sign(gx);
+      if (sgn === L.sign) { L.t = now; L.peak = Math.max(L.peak, a); return; }
+      // Opposite pulse within 4 s on a straight road = one lane change (S-shaped sideways motion)
+      if (L.sign && now - L.t < 4000 && headingSteady(8)) {
+        coach.stats.laneChanges++;
+        L.changes = L.changes.filter(t => now - t < 60000);
+        L.changes.push(now);
+        if (Math.max(L.peak, a) > p.swerve * 0.8) logRashEvent('Abrupt Lane Change', `${Math.max(L.peak, a).toFixed(2)} G @ ${Math.round(state.speed)} km/h`, 'high', 4000, 'lane', 4);
+        if (L.changes.length >= 3) { logRashEvent('Lane Hopping', `${L.changes.length} lane changes in 60 s`, 'high', 30000, 'lane', 6); L.changes = []; }
+      }
+      L.rev = L.rev.filter(t => now - t < 10000);
+      L.rev.push(now);
+      if (L.rev.length >= 5) { logRashEvent('Weaving / Zig-zag', `${L.rev.length} direction changes in 10 s`, 'high', 10000, 'lane', 6); L.rev = []; }
+      L.sign = sgn; L.t = now; L.peak = a;
+    }
+
+    // 1 Hz: average sideways G on straight road → lane-keeping quality
+    function laneDriftTick() {
+      const p = prof(), L = coach.lane;
+      const mean = L.n ? L.absSum / L.n : 0;
+      L.absSum = 0; L.n = 0;
+      const trusted = imu.hasData || state.mode === 'demo'; // GPS-only sideways G is too coarse for drift
+      if (!trusted || state.speed < 30 || !headingSteady(10)) { L.win = []; return; }
+      coach.stats.straightSec++;
+      if (mean > p.wanderG) coach.stats.driftSec++;
+      L.win.push(mean);
+      if (L.win.length > 20) L.win.shift();
+      const avg = L.win.reduce((s, v) => s + v, 0) / L.win.length;
+      if (L.win.length >= 20 && avg > p.wanderG) {
+        logRashEvent('Poor Lane Keeping (drifting)', `avg ${avg.toFixed(2)} G sideways over 20 s`, 'medium', 60000, 'lane', 3);
+        L.win = [];
+      }
+    }
+
+    // ---- Uneven speed: zig-zag filter counts a swing each time speed reverses by ≥ th from its last extreme.
+    //      Swings touching < 15 km/h are ignored so normal stop-and-go traffic isn't punished.
+    function swingStep(z, v, th) {
+      if (z.ext == null) { z.ext = v; z.dir = 0; return false; }
+      if (z.dir === 0) { if (Math.abs(v - z.ext) >= th) { z.dir = Math.sign(v - z.ext); z.ext = v; } return false; }
+      if ((v - z.ext) * z.dir > 0) { z.ext = v; return false; }
+      if (Math.abs(v - z.ext) < th) return false;
+      const counted = Math.min(z.ext, v) >= 15;
+      z.dir = -z.dir; z.ext = v;
+      return counted;
+    }
+
+    function unevenSpeedTick() {
+      const z = coach.swing, now = Date.now();
+      if (!swingStep(z, state.speed, prof().swingKmh)) return;
+      coach.stats.speedSwings++;
+      z.times = z.times.filter(t => now - t < 60000);
+      z.times.push(now);
+      if (z.times.length >= 4) {
+        logRashEvent('Uneven / Erratic Speed', `${z.times.length} speed-up/slow-down swings in 60 s`, 'medium', 60000, 'consistency', 4);
+        z.times = [];
+      }
+    }
+
+    // ---- Mapped signals & speed breakers (OpenStreetMap): measure the slowest speed while passing each one.
+    function checkPasses() {
+      if (state.lat == null) return;
+      const p = prof();
+      for (const [kind, list, r] of [['signal', osm.signals, 25], ['breaker', osm.breakers, 15]]) {
+        let near = null, best = Infinity;
+        for (const pt of list) {
+          const d = haversineKm(state.lat, state.lng, pt[0], pt[1]) * 1000;
+          if (d < best) { best = d; near = pt; }
+        }
+        const pass = coach.pass[kind];
+        if (near && best < r) {
+          if (!pass || pass.pt !== near) coach.pass[kind] = { pt: near, minSpeed: state.speed };
+          else pass.minSpeed = Math.min(pass.minSpeed, state.speed);
+        } else if (pass && haversineKm(state.lat, state.lng, pass.pt[0], pass.pt[1]) * 1000 > r + 10) {
+          const v = Math.round(pass.minSpeed);
+          if (kind === 'signal') {
+            coach.stats.signals++;
+            if (v > p.junctionKmh) {
+              coach.stats.signalsFast++;
+              logRashEvent('Fast Through Signal Junction', `${v} km/h (max ${p.junctionKmh})`, 'high', 5000, 'rules', 4);
+            }
+          } else {
+            coach.stats.breakers++;
+            if (v > p.breakerKmh) {
+              coach.stats.breakersFast++;
+              logRashEvent('Speed Breaker Taken Fast', `${v} km/h (max ${p.breakerKmh})`, 'high', 5000, 'rules', 5);
+            }
+          }
+          coach.pass[kind] = null;
+        }
+      }
+    }
+
+    function featureAhead() {
+      if (state.lat == null || state.heading == null) return null;
+      let best = null;
+      for (const [kind, list] of [['breaker', osm.breakers], ['signal', osm.signals]]) {
+        for (const pt of list) {
+          const d = haversineKm(state.lat, state.lng, pt[0], pt[1]) * 1000;
+          if (d < 25 || d > 150) continue;
+          const off = Math.abs(((bearingDeg(state.lat, state.lng, pt[0], pt[1]) - state.heading + 540) % 360) - 180);
+          if (off < 35 && (!best || d < best.dist)) best = { kind, dist: d };
+        }
+      }
+      return best;
     }
 
     const escHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -1572,9 +1784,11 @@
       // Calibration knobs: 0.04 G = "smooth" baseline, 500 = slope
       const comfort = Math.round(Math.max(0, 100 - Math.max(0, meanH - 0.04) * 500) * Math.exp(-coach.pen.smooth / base));
       const p = coach.pen;
-      const driving = 100 * Math.exp(-(p.speed + p.brake + p.corner + p.flag + 0.5 * p.smooth) / (1.6 * base));
+      const total = p.speed + p.brake + p.corner + p.lane + p.consistency + 1.2 * p.rules + 0.5 * p.smooth;
+      const driving = 100 * Math.exp(-total / (1.6 * base));
       const overall = Math.round(0.85 * driving + 0.15 * comfort);
-      coach.scores = { overall, speed: sub('speed'), brake: sub('brake'), corner: sub('corner'), comfort };
+      coach.scores = { overall, speed: sub('speed'), brake: sub('brake'), corner: sub('corner'), lane: sub('lane'),
+        consistency: sub('consistency'), rules: sub('rules'), comfort };
       state.safetyScore = overall;
       return coach.scores;
     }
@@ -1589,10 +1803,18 @@
 
     // Runs 1×/s during a trip. Priority order: first match wins.
     function coachTick() {
-      const now = Date.now(), s = computeScores(), lim = state.speedLimit;
+      coach.hdgHist.push(state.heading);
+      if (coach.hdgHist.length > 30) coach.hdgHist.shift();
+      if (state.speed > 5) coach.stats.movingSec++;
+      laneDriftTick();
+      unevenSpeedTick();
+
+      const now = Date.now(), s = computeScores(), lim = state.speedLimit, p = prof();
       const kids = coach.childMode ? ' Children on board.' : '';
-      if (state.speed > lim) coach.overSince ??= now; else coach.overSince = null;
-      const recent = state.incidents.filter(i => i.type !== 'Overspeeding' && now - i.id < 300000).length;
+      if (state.speed > lim + OVER_TOL_KMH) coach.overSince ??= now; else coach.overSince = null;
+      const recent = state.incidents.filter(i => i.cat !== 'speed' && !i.type.startsWith('Manual') && now - i.id < 300000).length;
+      const ahead = featureAhead();
+      const aheadMax = ahead && (ahead.kind === 'breaker' ? p.breakerKmh : p.junctionKmh);
       const hr = new Date().getHours();
 
       let level = 'ok', icon = '✅', msg = 'Driving looks safe.';
@@ -1603,11 +1825,15 @@
       } else if (osm.school && state.speed > 25) {
         set('danger', '🏫', 'School zone — slow to 25 km/h');
         speak(`School zone ahead. Please slow down.${kids}`, 'school', 60000);
+      } else if (ahead && state.speed > aheadMax) {
+        const what = ahead.kind === 'breaker' ? 'Speed breaker' : 'Traffic signal';
+        set('danger', ahead.kind === 'breaker' ? '⛰️' : '🚦', `${what} ahead in ${Math.round(ahead.dist)} m — slow to ${aheadMax} km/h`);
+        speak(`${what} ahead. Slow down.`, 'ahead-' + ahead.kind, 12000);
       } else if (recent >= 3) {
-        set('danger', '⚠️', `${recent} harsh events in 5 min — please drive gently`);
+        set('danger', '⚠️', `${recent} risky manoeuvres in 5 min — please drive gently`);
         speak(`Driver, please drive gently.${kids}`, 'aggro', 60000);
       } else if (state.speed >= 0.9 * lim && state.speed > coach.lastSpeed) {
-        set('caution', '⚡', 'Nearing the speed limit');
+        set('caution', '⚡', `Nearing the ${lim} km/h limit`);
         if (!coach.lastSpoken.nearBeep || now - coach.lastSpoken.nearBeep >= 10000) { coach.lastSpoken.nearBeep = now; playBeep(520, 0.1, 'sine'); }
       } else if (Math.abs(state.gx) > 0.3) {
         set('caution', '↪️', 'Turning fast — slow down before curves');
@@ -1635,15 +1861,29 @@
       coach.lastSpeed = state.speed;
     }
 
+    function countEvents(incidents) {
+      const c = re => incidents.filter(i => re.test(i.type)).length;
+      return {
+        harshBrake: c(/^Harsh Braking/), harshAccel: c(/^Rapid Acc/), sharpTurns: c(/Swerve/),
+        abruptLane: c(/^Abrupt Lane/), laneHopping: c(/^Lane Hopping/), weaving: c(/^Weaving/), drifting: c(/^Poor Lane/),
+        uneven: c(/^Uneven/), overspeedAlerts: c(/^Overspeeding/), excessive: c(/^Excessive/),
+        signalFast: c(/Signal Junction/), breakerFast: c(/Breaker Taken Fast|Hit Fast/), roughRoad: c(/^Rough Road/),
+        flags: c(/^Manual Flag/), redLight: c(/Red Light/)
+      };
+    }
+
     function buildSuggestions() {
       const s = coach.scores, list = [];
       if (s.speed < 85) list.push('Stay within the speed limit — ask the driver to ease off the accelerator.');
       if (s.brake < 85) list.push('Keep a 3-second gap to the vehicle ahead so braking stays gentle.');
-      if (s.corner < 85) list.push('Slow down before turns and lane changes, not during them.');
+      if (s.corner < 85) list.push('Slow down before turns, not during them.');
+      if (s.lane < 85) list.push('Hold the lane: fewer, smoother lane changes with indicator and mirror check — no weaving.');
+      if (s.consistency < 85) list.push('Keep a steady speed — repeated speeding up and braking unsettles passengers and wastes fuel.');
+      if (s.rules < 85) list.push('Slow right down over speed breakers and approach signal junctions ready to stop.');
       if (s.comfort < 80) list.push(coach.childMode
         ? 'Smooth pedals and gentle steering help prevent motion sickness in children.'
-        : 'Slow down over rough roads and speed bumps for a smoother ride.');
-      if (coach.pen.flag > 0) list.push('Calmly discuss the flagged behaviour (phone use, tailgating, signals) with the driver.');
+        : 'Slow down over rough roads for a smoother ride.');
+      if (state.incidents.some(i => i.type.startsWith('Manual'))) list.push('Calmly discuss the behaviour you flagged (phone use, tailgating, red light, lane drift) with the driver.');
       if (state.elapsedSec > 7200) list.push('Take a 15-minute break every 2 hours to prevent driver fatigue.');
       if (s.overall >= 90) list.unshift('Great, safe driving — appreciate your driver!');
       if (coach.childMode) list.push('Check child seats and seat belts, and keep kids in the rear seat.');
@@ -1651,7 +1891,8 @@
     }
 
     function scoreBars(s) {
-      return [['Speed discipline', s.speed], ['Braking & accel', s.brake], ['Cornering', s.corner],
+      return [['Speed discipline', s.speed], ['Braking & acceleration', s.brake], ['Cornering', s.corner],
+        ['Lane discipline', s.lane], ['Speed consistency', s.consistency], ['Signals, breakers & rules', s.rules],
         [coach.childMode ? 'Kid comfort' : 'Ride comfort', s.comfort]].map(([label, val]) => {
         const c = val >= 85 ? '#10b981' : val >= 65 ? '#f59e0b' : '#ef4444';
         return `<div class="space-y-1">
@@ -1661,8 +1902,20 @@
       }).join('');
     }
 
+    function verdictOf(r) {
+      const n = r.counts, s = r.scores;
+      const serious = n.excessive + n.signalFast + n.breakerFast + n.redLight + n.weaving + n.laneHopping;
+      let v = s.overall >= 85 && serious === 0 ? 'Safe, disciplined driver'
+        : s.overall >= 70 ? 'Acceptable — needs coaching on the points below'
+        : 'Unsafe driving — discuss with the driver before the next trip';
+      if (r.childMode) v += ` · Child-safe: ${s.overall >= 85 && serious === 0 && s.comfort >= 75 ? 'YES' : 'NO'}`;
+      return v;
+    }
+
     function savePrefs() {
-      localStorage.setItem('rashDrivePrefs', JSON.stringify({ childMode: coach.childMode, voiceEnabled: coach.voiceEnabled, osmEnabled: osm.enabled }));
+      localStorage.setItem('rashDrivePrefs', JSON.stringify({
+        childMode: coach.childMode, voiceEnabled: coach.voiceEnabled, osmEnabled: osm.enabled, driver: coach.driver, profiles
+      }));
     }
 
     function loadPrefs() {
@@ -1671,13 +1924,16 @@
         if (typeof p.childMode === 'boolean') coach.childMode = p.childMode;
         if (typeof p.voiceEnabled === 'boolean') coach.voiceEnabled = p.voiceEnabled;
         if (typeof p.osmEnabled === 'boolean') osm.enabled = p.osmEnabled;
+        if (typeof p.driver === 'string') coach.driver = p.driver;
+        // merge saved values over defaults so new fields keep their recommended value
+        if (p.profiles) for (const k of ['adult', 'child']) profiles[k] = { ...PROFILE_DEFAULTS[k], ...p.profiles[k] };
       } catch (_) {}
       const btn = document.getElementById('btnChild');
       ['border-pink-500/60', 'bg-pink-500/15', 'text-pink-300'].forEach(c => btn.classList.toggle(c, coach.childMode));
       document.getElementById('childBadge').classList.toggle('hidden', !coach.childMode);
       document.getElementById('chkVoice').checked = coach.voiceEnabled;
       document.getElementById('chkOsm').checked = osm.enabled;
-      refreshLimit();
+      applyProfile();
       document.getElementById('subScores').innerHTML = scoreBars(coach.scores);
     }
 
@@ -1685,20 +1941,49 @@
       coach.childMode = !coach.childMode;
       savePrefs();
       loadPrefs();
-      showToast(coach.childMode ? '👶 Child on board: stricter limits & thresholds' : 'Child on board mode off', 'info');
+      showToast(coach.childMode ? `👶 Child profile: max ${prof().maxSpeed} km/h, stricter thresholds` : `Adult profile: max ${prof().maxSpeed} km/h`, 'info');
     }
 
     function toggleVoice(on) { coach.voiceEnabled = !!on; savePrefs(); }
     function toggleOsm(on) { osm.enabled = !!on; savePrefs(); }
+    function setDriverName(v) { coach.driver = v.trim().slice(0, 40); savePrefs(); }
 
     function resetCoach() {
-      Object.assign(coach, { pen: { speed: 0, brake: 0, corner: 0, smooth: 0, flag: 0 }, hSum: 0, hN: 0,
-        scores: { overall: 100, speed: 100, brake: 100, corner: 100, comfort: 100 }, overSince: null, lastSpeed: 0, lastSpoken: {} });
+      Object.assign(coach, freshTrip());
       state.safetyScore = 100;
     }
 
     function tripExtras() {
-      return { scores: computeScores(), childMode: coach.childMode, suggestions: buildSuggestions() };
+      return {
+        scores: computeScores(), childMode: coach.childMode, profile: { ...prof() }, driver: coach.driver || 'Unnamed driver',
+        stats: { ...coach.stats }, counts: countEvents(state.incidents), suggestions: buildSuggestions()
+      };
+    }
+
+    function evaluationRows(r) {
+      const st = r.stats, n = r.counts, per10 = r.distanceKm > 0.2 ? (r.incidentCount / r.distanceKm * 10).toFixed(1) : '—';
+      const pct = (a, b) => b > 0 ? Math.round(a / b * 100) + '%' : '—';
+      return [
+        ['Speed', [
+          ['Max / avg speed', `${r.maxSpeedKmh} / ${r.avgSpeedKmh} km/h`],
+          ['Profile max speed', `${r.profile.maxSpeed} km/h`],
+          ['Time over limit', `${Math.round(st.overSec)} s (${pct(st.overSec, st.movingSec)} of moving time)`],
+          ['Worst excess over limit', `${Math.round(st.maxOver)} km/h`],
+          ['Excessive overspeed (>20%)', n.excessive],
+          ['Uneven / erratic speed episodes', `${n.uneven} (${st.speedSwings} swings)`]]],
+        ['Braking & turning', [
+          ['Harsh braking', n.harshBrake], ['Rapid acceleration', n.harshAccel], ['Sharp turns / swerves', n.sharpTurns]]],
+        ['Lane discipline', [
+          ['Lane changes detected', st.laneChanges], ['Abrupt lane changes', n.abruptLane],
+          ['Lane hopping', n.laneHopping], ['Weaving / zig-zag', n.weaving], ['Drifting episodes', n.drifting],
+          ['Steady lane keeping', st.straightSec ? pct(st.straightSec - st.driftSec, st.straightSec) + ' of straight driving' : '—']]],
+        ['Signals, breakers & rules', [
+          ['Mapped signals crossed (too fast)', `${st.signals} (${st.signalsFast})`],
+          ['Mapped speed breakers (too fast)', `${st.breakers} (${st.breakersFast})`],
+          ['Bumps hit at speed (sensor)', n.breakerFast - st.breakersFast],
+          ['Passenger flags (red light)', `${n.flags} (${n.redLight})`]]],
+        ['Overall', [['Incidents per 10 km', per10], ['Rough-road jolts (not penalised much)', n.roughRoad]]]
+      ];
     }
 
     let lastReport = null;
@@ -1706,19 +1991,25 @@
       lastReport = report;
       const s = report.scores, g = gradeOf(s.overall);
       const gCol = { A: 'text-emerald-400', B: 'text-cyan-400', C: 'text-amber-400', D: 'text-red-400' }[g];
+      const table = evaluationRows(report).map(([sec, rows]) => `
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-wider text-cyan-400 mb-1">${sec}</div>
+          ${rows.map(([k, v]) => `<div class="flex justify-between gap-3 py-0.5 border-b border-slate-800/70"><span class="text-slate-400">${k}</span><span class="font-mono text-white text-right">${v}</span></div>`).join('')}
+        </div>`).join('');
       document.getElementById('summaryBody').innerHTML = `
         <div class="flex items-center justify-between p-4 rounded-xl bg-slate-900/80 border border-slate-800">
           <div>
-            <div class="text-xs uppercase tracking-wider text-slate-400">Overall Grade</div>
+            <div class="text-xs uppercase tracking-wider text-slate-400">${escHtml(report.driver)} · ${report.childMode ? 'Child' : 'Adult'} profile</div>
             <div class="text-5xl font-black font-mono ${gCol}">${g}</div>
           </div>
           <div class="text-right">
             <div class="text-3xl font-extrabold font-mono text-white">${s.overall}<span class="text-sm text-slate-400">/100</span></div>
-            <div class="text-xs text-slate-400 mt-1">${formatDuration(report.durationSec)} · ${report.distanceKm} km</div>
-            <div class="text-xs text-slate-400">Max ${report.maxSpeedKmh} · Avg ${report.avgSpeedKmh} km/h · ${report.incidentCount} incidents</div>
+            <div class="text-xs text-slate-400 mt-1">${formatDuration(report.durationSec)} · ${report.distanceKm} km · ${report.incidentCount} incidents</div>
           </div>
         </div>
+        <div class="p-3 rounded-xl text-sm font-bold ${s.overall >= 85 ? 'bg-emerald-500/10 text-emerald-300' : s.overall >= 70 ? 'bg-amber-500/10 text-amber-300' : 'bg-red-500/10 text-red-300'}">${verdictOf(report)}</div>
         <div class="space-y-2">${scoreBars(s)}</div>
+        <div class="space-y-3 text-xs">${table}</div>
         <div class="space-y-1.5">
           <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Suggestions</div>
           <ol class="list-decimal list-inside space-y-1 text-xs text-slate-300">${report.suggestions.map(t => `<li>${escHtml(t)}</li>`).join('')}</ol>
@@ -1729,18 +2020,19 @@
     async function shareSummary() {
       const r = lastReport;
       if (!r) return;
-      const text = `Ride safety report: Grade ${gradeOf(r.scores.overall)} (${r.scores.overall}/100)\n` +
-        `${formatDuration(r.durationSec)} · ${r.distanceKm} km · max ${r.maxSpeedKmh} km/h · ${r.incidentCount} incidents\n` +
+      const lines = evaluationRows(r).flatMap(([sec, rows]) => [`— ${sec}`, ...rows.map(([k, v]) => `${k}: ${v}`)]);
+      const text = `Driver report: ${r.driver} — Grade ${gradeOf(r.scores.overall)} (${r.scores.overall}/100)\n${verdictOf(r)}\n` +
+        `${formatDuration(r.durationSec)} · ${r.distanceKm} km\n\n${lines.join('\n')}\n\n` +
         r.suggestions.map((t, i) => `${i + 1}. ${t}`).join('\n');
       if (navigator.share) {
-        try { await navigator.share({ title: 'Ride safety report', text }); return; } catch (_) { return; }
+        try { await navigator.share({ title: 'Driver report', text }); return; } catch (_) { return; }
       }
       await navigator.clipboard.writeText(text);
       showToast('Report copied to clipboard', 'success');
     }
 
     // =========================================================================
-    // 15. SELF-TESTS (run on load; silent unless an assertion fails — see console)
+    // 16. SELF-TESTS (run on load; silent unless an assertion fails — see console)
     // =========================================================================
     function selfTest() {
       const near = (a, b, e = 0.01) => Math.abs(a - b) < e;
@@ -1756,6 +2048,11 @@
       console.assert(shouldQuery(0, 0, true) && shouldQuery(0.3, 1000, false) && shouldQuery(0.06, 50000, false), 'shouldQuery yes');
       console.assert(!shouldQuery(0.06, 10000, false) && !shouldQuery(0.02, 60000, false), 'shouldQuery no');
 
+      // swings at speed count; stop-and-go traffic does not
+      const swings = seq => { const z = { ext: null, dir: 0 }; return seq.filter(v => swingStep(z, v, 8)).length; };
+      console.assert(swings([50, 60, 50, 60, 50, 60]) === 4, 'swing at speed');
+      console.assert(swings([50, 0, 50, 0, 50]) === 0, 'stop-and-go ignored');
+
       const savedDist = state.distanceKm, savedChild = coach.childMode;
       coach.childMode = false; state.distanceKm = 0; resetCoach();
       console.assert(computeScores().overall === 100, 'score 100');
@@ -1765,6 +2062,9 @@
       console.assert(s0 >= 80 && s0 <= 90, 'one brake @0km: ' + s0);
       state.distanceKm = 10;
       console.assert(computeScores().overall > s0, 'distance tolerance');
+      const sBrake10 = computeScores().overall;
+      coach.pen.brake = 0; coach.pen.rules = 5;
+      console.assert(computeScores().overall < sBrake10, 'rule breaks weigh more than braking');
       state.distanceKm = savedDist; coach.childMode = savedChild; resetCoach();
       return 'self-test done';
     }
@@ -1774,6 +2074,7 @@
     // =========================================================================
     function openModal(id) {
       if (id === 'historyModal') renderHistoryModal();
+      if (id === 'settingsModal') renderProfileEditor();
       document.getElementById(id).classList.remove('hidden');
     }
     function closeModal(id) {
