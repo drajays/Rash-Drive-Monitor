@@ -9,6 +9,10 @@ Passenger-side driver safety monitor for families and children travelling with a
 - **Driver profiles**: Adult (max 80 km/h) and Child (max 60 km/h, stricter), every threshold editable in Settings
 - **Detailed evaluation**: overspeed time and excess, harsh braking/acceleration, sharp turns, lane changes / lane hopping / weaving / drifting, uneven speed, speed breakers and signal junctions crossed too fast (OpenStreetMap + bump sensor), passenger flags (red light, phone, tailgating, lane drift)
 - **Per-driver history** with average rating
+- **Driver registration**: register once per device; one driver is auto-selected, several → pick at app open
+- **Drowsiness detection**: speed sag without braking, steering jerk after a calm spell, lane drift (with late-night / 2 h+ context)
+- **Monthly salary evaluation**: fixed published rules — score bands + 0.5% per serious violation, capped; up to ₹1,000 bonus for excellent months
+- Map: free OpenStreetMap tiles (no API key)
 - Trip report card with suggestions, share, JSON/CSV export, local history, offline shell
 
 **Run:** open the GitHub Pages URL in Safari → Share → Add to Home Screen → Start Live Sensors → Allow Location + Motion. Use **Demo** to try it without driving.

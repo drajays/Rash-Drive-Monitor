@@ -84,6 +84,10 @@
       background: #090d14 !important;
       font-family: 'Inter', sans-serif !important;
     }
+    /* Dark map from the standard OSM tiles: filter only the tile layer, not route lines or markers */
+    .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9); }
+    .leaflet-control-attribution { background: rgba(7, 10, 15, 0.7) !important; color: #64748b !important; font-size: 9px !important; }
+    .leaflet-control-attribution a { color: #94a3b8 !important; }
     .leaflet-popup-content-wrapper, .leaflet-popup-tip {
       background: #0e131d !important;
       color: #e2e8f0 !important;
@@ -117,6 +121,18 @@
 
       <!-- Quick Action Bar -->
       <div class="flex items-center flex-wrap gap-2">
+        <!-- Current Driver -->
+        <button onclick="openDriverModal()" title="Change driver"
+          class="px-3 py-2 rounded-xl text-xs font-semibold bg-[#0e131d] hover:bg-slate-800 border border-cyan-500/40 text-cyan-200 flex items-center gap-1.5 transition max-w-[11rem]">
+          <span>🧑‍✈️</span><span id="driverChip" class="truncate">Register driver</span>
+        </button>
+
+        <!-- Monthly Salary -->
+        <button onclick="openSalary()" title="Monthly salary evaluation"
+          class="px-3 py-2 rounded-xl text-xs font-semibold bg-[#0e131d] hover:bg-slate-800 border border-[#1c2536] text-slate-200 transition">
+          💰 <span class="hidden md:inline">Salary</span>
+        </button>
+
         <!-- Child on Board Toggle -->
         <button id="btnChild" onclick="toggleChildMode()" title="Child on board: stricter limits & thresholds"
           class="px-3 py-2 rounded-xl text-xs font-semibold bg-[#0e131d] hover:bg-slate-800 border border-[#1c2536] text-slate-300 flex items-center gap-1.5 transition">
@@ -199,6 +215,7 @@
         <button onclick="injectDemoEvent('weave')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/40 text-amber-200 transition">Weaving</button>
         <button onclick="injectDemoEvent('drift')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/40 text-amber-200 transition">Lane Drift</button>
         <button onclick="injectDemoEvent('uneven')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-500/40 text-cyan-200 transition">Uneven Speed</button>
+        <button onclick="injectDemoEvent('drowsy')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-500/40 text-indigo-200 transition">Drowsy</button>
       </div>
 
       <!-- Export Controls -->
@@ -457,11 +474,7 @@
         <h2 class="text-base font-bold text-white">Settings & Driver Profile</h2>
         <button onclick="closeModal('settingsModal')" class="text-slate-400 hover:text-white text-lg">✕</button>
       </div>
-      <label class="block text-xs">
-        <span class="text-slate-300 font-semibold">Driver name (for per-driver history)</span>
-        <input id="driverName" type="text" maxlength="40" placeholder="e.g. Ramesh (school cab)" oninput="setDriverName(this.value)"
-          class="mt-1 w-full bg-[#070a0f] border border-[#1c2536] rounded-lg px-3 py-2 text-white focus:outline-none focus:border-cyan-500" />
-      </label>
+      <button onclick="closeModal('settingsModal'); openDriverModal()" class="w-full px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white">🧑‍✈️ Manage registered drivers</button>
       <div class="space-y-2 text-xs">
         <div class="flex items-center justify-between">
           <span class="text-slate-300 font-semibold">Editing profile: <b id="profName" class="text-cyan-300">Adult</b></span>
@@ -497,6 +510,62 @@
       <div class="flex justify-between items-center pt-2 border-t border-slate-800">
         <button onclick="clearAllHistory()" class="text-xs text-red-400 hover:text-red-300">Delete All History</button>
         <button onclick="closeModal('historyModal')" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-white hover:bg-slate-700 transition">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Driver Registration / Selection Modal -->
+  <div id="driverModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="telemetry-card rounded-2xl max-w-md w-full p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h2 id="driverModalTitle" class="text-base font-bold text-white">Driver</h2>
+        <button onclick="closeModal('driverModal')" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+      <div id="driverList" class="space-y-2"></div>
+      <div class="pt-3 border-t border-slate-800 space-y-2 text-xs">
+        <div class="font-bold text-slate-300">Register a driver (one time, stays on this device)</div>
+        <input id="newDriverName" type="text" maxlength="40" placeholder="Driver name, e.g. Ramesh"
+          class="w-full bg-[#070a0f] border border-[#1c2536] rounded-lg px-3 py-2 text-white focus:outline-none focus:border-cyan-500" />
+        <div class="flex gap-2">
+          <label class="flex-1 flex items-center gap-2 bg-[#070a0f] border border-[#1c2536] rounded-lg px-3">
+            <span class="text-slate-400">₹/month</span>
+            <input id="newDriverSalary" type="number" min="0" step="500" value="15000" class="w-full bg-transparent py-2 text-white focus:outline-none" />
+          </label>
+          <button onclick="addDriver()" class="px-4 py-2 rounded-xl font-bold bg-cyan-500 text-slate-950 hover:bg-cyan-400 transition">Register</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Monthly Salary Modal -->
+  <div id="salaryModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="telemetry-card rounded-2xl max-w-xl w-full p-5 space-y-4 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h2 class="text-base font-bold text-white">💰 Monthly Salary Evaluation</h2>
+        <button onclick="closeModal('salaryModal')" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+        <label class="col-span-2 sm:col-span-1"><span class="text-slate-400">Driver</span>
+          <select id="payDriver" onchange="onPayDriverChange()" class="mt-1 w-full bg-[#070a0f] border border-[#1c2536] rounded-lg px-2 py-2 text-white"></select></label>
+        <label><span class="text-slate-400">Month</span>
+          <input id="payMonth" type="month" onchange="renderSalary()" class="mt-1 w-full bg-[#070a0f] border border-[#1c2536] rounded-lg px-2 py-1.5 text-white" /></label>
+        <label><span class="text-slate-400">Salary ₹/month</span>
+          <input id="paySalary" type="number" min="0" step="500" oninput="renderSalary()" class="mt-1 w-full bg-[#070a0f] border border-[#1c2536] rounded-lg px-2 py-2 text-white" /></label>
+        <label><span class="text-slate-400">Max bonus ₹</span>
+          <input id="payBonus" type="number" min="0" step="100" oninput="renderSalary()" class="mt-1 w-full bg-[#070a0f] border border-[#1c2536] rounded-lg px-2 py-2 text-white" /></label>
+        <label><span class="text-slate-400">Max cut %</span>
+          <input id="payCap" type="number" min="0" max="100" step="1" oninput="renderSalary()" class="mt-1 w-full bg-[#070a0f] border border-[#1c2536] rounded-lg px-2 py-2 text-white" /></label>
+        <label class="flex items-end gap-2 pb-2 text-slate-400"><input id="payDemo" type="checkbox" onchange="renderSalary()" class="accent-cyan-400" /> include demo trips</label>
+      </div>
+      <div id="payResult" class="space-y-3"></div>
+      <details class="text-xs text-slate-300 p-3 rounded-xl bg-slate-900/60 border border-slate-800">
+        <summary class="font-bold cursor-pointer text-cyan-300">Rules (share these with the driver in advance)</summary>
+        <div id="payRules" class="mt-2"></div>
+        <p class="mt-2 text-[11px] text-slate-500">Fairness: sensors can misread — review disputed events with the driver. In India, employers covered by the Payment of Wages Act may fine at most 3% of wages, and only for acts listed in a notice given in advance; set “Max cut %” to 3 if that applies to you.</p>
+      </details>
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+        <button onclick="shareSalary()" class="px-4 py-2 rounded-xl text-xs font-bold bg-cyan-500 text-slate-950 hover:bg-cyan-400 transition">Share</button>
+        <button onclick="closeModal('salaryModal')" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-white hover:bg-slate-700 transition">Close</button>
       </div>
     </div>
   </div>
@@ -631,14 +700,17 @@
       renderHistoryCount();
       loadPrefs();
       selfTest();
+      initDriverSelection();
       if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
       requestAnimationFrame(renderLoop);
     });
 
     function initMap() {
-      map = L.map('map', { zoomControl: true, attributionControl: false }).setView([26.8467, 80.9462], 14);
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-        maxZoom: 19
+      map = L.map('map', { zoomControl: true }).setView([26.8467, 80.9462], 14);
+      // OpenStreetMap tiles: free, no API key (CARTO now requires one). Attribution is required by OSM's tile policy.
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
       }).addTo(map);
 
       routeLayerGroup = L.layerGroup().addTo(map);
@@ -723,6 +795,7 @@
     // 5. TRIP LIFECYCLE: START LIVE / START DEMO / PAUSE / STOP
     // =========================================================================
     async function startTrip(mode) {
+      if (mode === 'live' && !coach.driver) { openDriverModal(); showToast('Register or select the driver first', 'warn'); return; }
       if (state.running) stopTrip(false);
 
       // Reset current trip metrics
@@ -898,6 +971,10 @@
             gx = (Math.floor(ds.eventTicks / 2) % 2 ? 1 : -1) * 0.32;
           } else if (ds.eventOverride === 'drift') {
             gx = Math.sin(Date.now() / 600) * 0.14; // constant small corrections, below lane-change level
+          } else if (ds.eventOverride === 'drowsy') {
+            ds.targetSpeed = state.speedLimit * 0.5; // foot easing off: slow sag, no braking
+            gy = Math.max(gy, -0.05); gx *= 0.5;      // calm, no steering input...
+            if (ds.eventTicks <= 12 && ds.eventTicks > 9) gx = 0.3; // ...then a sudden jerk correction
           } else if (ds.eventOverride === 'uneven') {
             ds.targetSpeed = state.speedLimit * 0.7 + (Math.floor(ds.eventTicks / 20) % 2 ? 12 : -12);
           }
@@ -945,7 +1022,7 @@
         return;
       }
       ds.eventOverride = type;
-      ds.eventTicks = { overspeed: 14, breaker: 2, weave: 16, drift: 170, uneven: 140 }[type] ?? 5;
+      ds.eventTicks = { overspeed: 14, breaker: 2, weave: 16, drift: 170, uneven: 140, drowsy: 100 }[type] ?? 5;
       showToast(`Simulating: ${type.toUpperCase()}`, 'warn');
     }
 
@@ -1212,7 +1289,10 @@
       const history = JSON.parse(localStorage.getItem('rashDriveHistory') || '[]');
       const report = buildTripReport();
       history.unshift(report);
-      localStorage.setItem('rashDriveHistory', JSON.stringify(history.slice(0, 25)));
+      // ~2 trips/day for 4+ months; drop oldest if the browser's storage is full
+      for (let keep = 300; keep > 0; keep = Math.floor(keep * 0.8)) {
+        try { localStorage.setItem('rashDriveHistory', JSON.stringify(history.slice(0, keep))); break; } catch (_) {}
+      }
       renderHistoryCount();
       return report;
     }
@@ -1528,7 +1608,6 @@
     function renderProfileEditor() {
       const p = prof();
       document.getElementById('profName').textContent = coach.childMode ? '👶 Child on board' : 'Adult';
-      document.getElementById('driverName').value = coach.driver;
       document.getElementById('profileEditor').innerHTML = PROFILE_FIELDS.map(([k, label, unit, min, max, step, hint]) => `
         <div>
           <div class="flex justify-between mb-1"><label class="text-slate-300 font-semibold">${label}</label><span id="pv_${k}" class="font-mono text-cyan-400 font-bold">${p[k]} ${unit}</span></div>
@@ -1553,7 +1632,7 @@
     // =========================================================================
     // 15. COACH — detection, scoring, early warnings, voice, evaluation
     // =========================================================================
-    const CATS = ['speed', 'brake', 'corner', 'lane', 'consistency', 'rules', 'smooth'];
+    const CATS = ['speed', 'brake', 'corner', 'lane', 'consistency', 'rules', 'alertness', 'smooth'];
     const OVER_TOL_KMH = 3; // GPS speed is ±1–2 km/h: don't punish noise
     const FLAGS = { // manual passenger flags: [category, weight]
       'Tailgating': ['rules', 5], 'Phone Usage': ['rules', 6], 'Wrong Overtake': ['rules', 6],
@@ -1561,15 +1640,16 @@
     };
     const freshTrip = () => ({
       pen: Object.fromEntries(CATS.map(c => [c, 0])), hSum: 0, hN: 0,
-      scores: { overall: 100, speed: 100, brake: 100, corner: 100, lane: 100, consistency: 100, rules: 100, comfort: 100 },
+      scores: { overall: 100, speed: 100, brake: 100, corner: 100, lane: 100, consistency: 100, rules: 100, alertness: 100, comfort: 100 },
       overSince: null, lastSpeed: 0, lastSpoken: {},
       stats: { overSec: 0, maxOver: 0, movingSec: 0, straightSec: 0, driftSec: 0, laneChanges: 0, signals: 0, signalsFast: 0, breakers: 0, breakersFast: 0, speedSwings: 0 },
       lane: { sign: 0, t: 0, peak: 0, changes: [], rev: [], absSum: 0, n: 0, win: [] },
       swing: { ext: null, dir: 0, times: [] },
       pass: { signal: null, breaker: null },
-      hdgHist: []
+      hdgHist: [], spdHist: [], gyHist: [], latHist: [], tickMinGy: 0, tickMaxGx: 0,
+      drowsy: { signs: [], lastSag: 0, lastJerk: 0, alertUntil: 0 }
     });
-    const coach = { childMode: false, voiceEnabled: true, driver: '', ...freshTrip() };
+    const coach = { childMode: false, voiceEnabled: true, driver: '', drivers: [], ...freshTrip() };
 
     function logRashEvent(type, valueStr, severity = 'medium', cooldownMs = 3000, cat = 'rules', weight) {
       const now = Date.now();
@@ -1649,6 +1729,8 @@
           else logRashEvent('Rough Road / Pothole', `${Math.abs(gz).toFixed(2)} G`, 'medium', 3000, 'smooth', 1);
         }
         laneStep(gx);
+        coach.tickMinGy = Math.min(coach.tickMinGy, gy);
+        coach.tickMaxGx = Math.max(coach.tickMaxGx, Math.abs(gx));
         coach.hSum += Math.hypot(gx, gy);
         coach.hN++;
       }
@@ -1689,6 +1771,8 @@
       const p = prof(), L = coach.lane;
       const mean = L.n ? L.absSum / L.n : 0;
       L.absSum = 0; L.n = 0;
+      coach.latHist.push(mean);
+      if (coach.latHist.length > 12) coach.latHist.shift();
       const trusted = imu.hasData || state.mode === 'demo'; // GPS-only sideways G is too coarse for drift
       if (!trusted || state.speed < 30 || !headingSteady(10)) { L.win = []; return; }
       coach.stats.straightSec++;
@@ -1698,7 +1782,36 @@
       const avg = L.win.reduce((s, v) => s + v, 0) / L.win.length;
       if (L.win.length >= 20 && avg > p.wanderG) {
         logRashEvent('Poor Lane Keeping (drifting)', `avg ${avg.toFixed(2)} G sideways over 20 s`, 'medium', 60000, 'lane', 3);
+        addDrowsySign('lane drift');
         L.win = [];
+      }
+    }
+
+    // ---- Drowsiness: no camera on the driver, so use the classic vehicle signs of a nodding-off driver:
+    //      (1) speed sags with no braking (foot easing off), (2) sudden steering jerk after a calm spell,
+    //      (3) lane drift. 2 signs in 10 min → alert; 1 is enough late at night or after 2 h at the wheel.
+    function addDrowsySign(kind) { coach.drowsy.signs.push({ t: Date.now(), kind }); }
+
+    function drowsinessTick() {
+      const p = prof(), now = Date.now(), D = coach.drowsy;
+      coach.spdHist.push(state.speed); coach.gyHist.push(coach.tickMinGy);
+      if (coach.spdHist.length > 11) { coach.spdHist.shift(); coach.gyHist.shift(); }
+      coach.tickMinGy = 0;
+      const v0 = coach.spdHist[0];
+      // ponytail: gentle slow-downs for traffic can look the same; that is why one sign alone never alerts
+      if (coach.spdHist.length === 11 && v0 > 40 && state.speed < v0 * 0.85 && Math.min(...coach.gyHist) > -0.12
+          && !featureAhead() && !osm.school && now - D.lastSag > 30000) { D.lastSag = now; addDrowsySign('speed sag'); }
+      const calm = coach.latHist.slice(-9, -1);
+      if (state.speed > 35 && coach.tickMaxGx > p.laneG * 1.5 && calm.length === 8 && calm.every(m => m < 0.05)
+          && now - D.lastJerk > 30000) { D.lastJerk = now; addDrowsySign('steering jerk'); }
+      coach.tickMaxGx = 0;
+      D.signs = D.signs.filter(x => now - x.t < 600000);
+      const hr = new Date().getHours();
+      const risky = state.elapsedSec > 7200 || hr >= 23 || hr < 5;
+      if (D.signs.length >= (risky ? 1 : 2)) {
+        logRashEvent('Possible Drowsiness', D.signs.map(x => x.kind).join(' + ') + ' within 10 min', 'high', 300000, 'alertness', 5);
+        D.alertUntil = now + 20000;
+        D.signs = [];
       }
     }
 
@@ -1784,11 +1897,11 @@
       // Calibration knobs: 0.04 G = "smooth" baseline, 500 = slope
       const comfort = Math.round(Math.max(0, 100 - Math.max(0, meanH - 0.04) * 500) * Math.exp(-coach.pen.smooth / base));
       const p = coach.pen;
-      const total = p.speed + p.brake + p.corner + p.lane + p.consistency + 1.2 * p.rules + 0.5 * p.smooth;
+      const total = p.speed + p.brake + p.corner + p.lane + p.consistency + 1.2 * p.rules + p.alertness + 0.5 * p.smooth;
       const driving = 100 * Math.exp(-total / (1.6 * base));
       const overall = Math.round(0.85 * driving + 0.15 * comfort);
       coach.scores = { overall, speed: sub('speed'), brake: sub('brake'), corner: sub('corner'), lane: sub('lane'),
-        consistency: sub('consistency'), rules: sub('rules'), comfort };
+        consistency: sub('consistency'), rules: sub('rules'), alertness: sub('alertness'), comfort };
       state.safetyScore = overall;
       return coach.scores;
     }
@@ -1808,6 +1921,7 @@
       if (state.speed > 5) coach.stats.movingSec++;
       laneDriftTick();
       unevenSpeedTick();
+      drowsinessTick();
 
       const now = Date.now(), s = computeScores(), lim = state.speedLimit, p = prof();
       const kids = coach.childMode ? ' Children on board.' : '';
@@ -1822,6 +1936,9 @@
       if (coach.overSince && now - coach.overSince >= 4000) {
         set('danger', '🛑', `Overspeeding: ${Math.round(state.speed)} km/h in a ${lim} km/h zone`);
         speak(`Please slow down.${kids}`, 'overspeed', 15000);
+      } else if (coach.drowsy.alertUntil > now) {
+        set('danger', '😴', 'Driver may be drowsy — stop for a 15-minute break');
+        speak('Driver, you seem tired. Please stop for a short break.', 'drowsy', 60000);
       } else if (osm.school && state.speed > 25) {
         set('danger', '🏫', 'School zone — slow to 25 km/h');
         speak(`School zone ahead. Please slow down.${kids}`, 'school', 60000);
@@ -1868,7 +1985,7 @@
         abruptLane: c(/^Abrupt Lane/), laneHopping: c(/^Lane Hopping/), weaving: c(/^Weaving/), drifting: c(/^Poor Lane/),
         uneven: c(/^Uneven/), overspeedAlerts: c(/^Overspeeding/), excessive: c(/^Excessive/),
         signalFast: c(/Signal Junction/), breakerFast: c(/Breaker Taken Fast|Hit Fast/), roughRoad: c(/^Rough Road/),
-        flags: c(/^Manual Flag/), redLight: c(/Red Light/)
+        flags: c(/^Manual Flag/), redLight: c(/Red Light/), phone: c(/Phone Usage/), drowsy: c(/Drowsiness/)
       };
     }
 
@@ -1880,6 +1997,7 @@
       if (s.lane < 85) list.push('Hold the lane: fewer, smoother lane changes with indicator and mirror check — no weaving.');
       if (s.consistency < 85) list.push('Keep a steady speed — repeated speeding up and braking unsettles passengers and wastes fuel.');
       if (s.rules < 85) list.push('Slow right down over speed breakers and approach signal junctions ready to stop.');
+      if (s.alertness < 85) list.push('Signs of drowsiness: the driver needs 7+ hours of sleep, a break every 2 hours, and no late-night duty.');
       if (s.comfort < 80) list.push(coach.childMode
         ? 'Smooth pedals and gentle steering help prevent motion sickness in children.'
         : 'Slow down over rough roads for a smoother ride.');
@@ -1892,7 +2010,7 @@
 
     function scoreBars(s) {
       return [['Speed discipline', s.speed], ['Braking & acceleration', s.brake], ['Cornering', s.corner],
-        ['Lane discipline', s.lane], ['Speed consistency', s.consistency], ['Signals, breakers & rules', s.rules],
+        ['Lane discipline', s.lane], ['Speed consistency', s.consistency], ['Signals, breakers & rules', s.rules], ['Alertness (drowsiness)', s.alertness ?? 100],
         [coach.childMode ? 'Kid comfort' : 'Ride comfort', s.comfort]].map(([label, val]) => {
         const c = val >= 85 ? '#10b981' : val >= 65 ? '#f59e0b' : '#ef4444';
         return `<div class="space-y-1">
@@ -1904,7 +2022,7 @@
 
     function verdictOf(r) {
       const n = r.counts, s = r.scores;
-      const serious = n.excessive + n.signalFast + n.breakerFast + n.redLight + n.weaving + n.laneHopping;
+      const serious = n.excessive + n.signalFast + n.breakerFast + n.redLight + (n.phone || 0) + n.weaving + n.laneHopping;
       let v = s.overall >= 85 && serious === 0 ? 'Safe, disciplined driver'
         : s.overall >= 70 ? 'Acceptable — needs coaching on the points below'
         : 'Unsafe driving — discuss with the driver before the next trip';
@@ -1914,7 +2032,8 @@
 
     function savePrefs() {
       localStorage.setItem('rashDrivePrefs', JSON.stringify({
-        childMode: coach.childMode, voiceEnabled: coach.voiceEnabled, osmEnabled: osm.enabled, driver: coach.driver, profiles
+        childMode: coach.childMode, voiceEnabled: coach.voiceEnabled, osmEnabled: osm.enabled, driver: coach.driver, drivers: coach.drivers,
+        profiles, pay: { bonusMax: pay.bonusMax, capPct: pay.capPct }
       }));
     }
 
@@ -1925,6 +2044,8 @@
         if (typeof p.voiceEnabled === 'boolean') coach.voiceEnabled = p.voiceEnabled;
         if (typeof p.osmEnabled === 'boolean') osm.enabled = p.osmEnabled;
         if (typeof p.driver === 'string') coach.driver = p.driver;
+        if (Array.isArray(p.drivers)) coach.drivers = p.drivers;
+        if (p.pay) pay = { ...PAY_DEFAULTS, ...p.pay };
         // merge saved values over defaults so new fields keep their recommended value
         if (p.profiles) for (const k of ['adult', 'child']) profiles[k] = { ...PROFILE_DEFAULTS[k], ...p.profiles[k] };
       } catch (_) {}
@@ -1946,7 +2067,6 @@
 
     function toggleVoice(on) { coach.voiceEnabled = !!on; savePrefs(); }
     function toggleOsm(on) { osm.enabled = !!on; savePrefs(); }
-    function setDriverName(v) { coach.driver = v.trim().slice(0, 40); savePrefs(); }
 
     function resetCoach() {
       Object.assign(coach, freshTrip());
@@ -1982,6 +2102,7 @@
           ['Mapped speed breakers (too fast)', `${st.breakers} (${st.breakersFast})`],
           ['Bumps hit at speed (sensor)', n.breakerFast - st.breakersFast],
           ['Passenger flags (red light)', `${n.flags} (${n.redLight})`]]],
+        ['Alertness', [['Drowsiness alerts', n.drowsy || 0]]],
         ['Overall', [['Incidents per 10 km', per10], ['Rough-road jolts (not penalised much)', n.roughRoad]]]
       ];
     }
@@ -2032,6 +2153,203 @@
     }
 
     // =========================================================================
+    // 17. MONTHLY SALARY EVALUATION — fixed, published rules (same inputs → same result)
+    // =========================================================================
+    const PAY_DEFAULTS = { salary: 15000, bonusMax: 1000, capPct: 10 };
+    let pay = { ...PAY_DEFAULTS };
+    // Count as "serious": each one adds a fixed cut on top of the score band
+    const SERIOUS = { excessive: 'Excessive overspeed (>20%)', signalFast: 'Fast through signal junction', breakerFast: 'Speed breaker / bump taken fast',
+      redLight: 'Red-light jump (flagged)', phone: 'Phone use while driving (flagged)', weaving: 'Weaving / zig-zag', laneHopping: 'Lane hopping' };
+    const CUT_BANDS = [[85, 0], [75, 2], [65, 4], [55, 7], [0, 10]]; // monthly score ≥ min → cut %
+    const PER_SERIOUS_PCT = 0.5;
+    const MIN_TRIPS = 5, MIN_KM = 30;
+
+    // Pure rule engine — tested in selfTest()
+    function salaryDecision(score, serious, trips, km, cfg) {
+      if (trips < MIN_TRIPS || km < MIN_KM) return { cutPct: 0, bonus: 0, reason: `Not enough data (${trips} trips, ${km.toFixed(1)} km; need ${MIN_TRIPS} trips and ${MIN_KM} km) — no change.` };
+      if (serious === 0 && score >= 90) return { cutPct: 0, bonus: cfg.bonusMax, reason: `Excellent: score ${score} ≥ 90 with zero serious violations → full bonus.` };
+      if (serious === 0 && score >= 85) return { cutPct: 0, bonus: Math.round(cfg.bonusMax / 2), reason: `Very good: score ${score} ≥ 85 with zero serious violations → half bonus.` };
+      const band = CUT_BANDS.find(([min]) => score >= min)[1];
+      const raw = band + serious * PER_SERIOUS_PCT;
+      const cutPct = Math.min(cfg.capPct, raw);
+      return { cutPct, bonus: 0,
+        reason: `Score ${score} → band cut ${band}% + ${serious} serious × ${PER_SERIOUS_PCT}% = ${raw}%${raw > cfg.capPct ? `, capped at ${cfg.capPct}%` : ''}.` };
+    }
+
+    const loadHistory = () => JSON.parse(localStorage.getItem('rashDriveHistory') || '[]');
+    const monthOf = iso => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+
+    function monthlyEvaluation(driver, month, includeDemo) {
+      const trips = loadHistory().filter(t => (t.driver || 'Unnamed driver') === driver && monthOf(t.startTime) === month && (includeDemo || t.mode !== 'demo'));
+      const km = trips.reduce((s, t) => s + (t.distanceKm || 0), 0);
+      // Distance-weighted average; short trips still count (min weight 0.5 km)
+      const w = t => Math.max(t.distanceKm || 0, 0.5);
+      const wSum = trips.reduce((s, t) => s + w(t), 0);
+      const score = trips.length ? Math.round(trips.reduce((s, t) => s + (t.scores?.overall ?? t.safetyScore) * w(t), 0) / wSum) : 0;
+      const tot = {};
+      trips.forEach(t => Object.entries(t.counts || {}).forEach(([k, v]) => tot[k] = (tot[k] || 0) + v));
+      const serious = Object.keys(SERIOUS).reduce((s, k) => s + (tot[k] || 0), 0);
+      const tripSerious = t => Object.keys(SERIOUS).reduce((s, k) => s + (t.counts?.[k] || 0), 0);
+      const clean = trips.filter(t => (t.scores?.overall ?? t.safetyScore) >= 90 && tripSerious(t) === 0);
+      const d = salaryDecision(score, serious, trips.length, km, pay);
+      const cutAmt = Math.round(pay.salary * d.cutPct / 100);
+      return {
+        driver, month, trips: trips.length, km, score, serious, tot, ...d, cutAmt, payable: pay.salary - cutAmt + d.bonus,
+        positives: [
+          `${clean.length} of ${trips.length} trips excellent (≥90, no serious violation)`,
+          `${clean.reduce((s, t) => s + (t.distanceKm || 0), 0).toFixed(1)} km of clean driving`,
+          trips.length ? `Best trip score: ${Math.max(...trips.map(t => t.scores?.overall ?? t.safetyScore))}` : null,
+          serious === 0 && trips.length ? 'Zero serious violations this month' : null
+        ].filter(Boolean),
+        negatives: [
+          ...Object.entries(SERIOUS).filter(([k]) => tot[k]).map(([k, label]) => `${label}: ${tot[k]} (serious)`),
+          ...[['harshBrake', 'Harsh braking'], ['harshAccel', 'Rapid acceleration'], ['sharpTurns', 'Sharp turns'], ['abruptLane', 'Abrupt lane changes'],
+            ['drifting', 'Lane drifting'], ['uneven', 'Erratic speed'], ['drowsy', 'Drowsiness alerts'], ['flags', 'All passenger flags']]
+            .filter(([k]) => tot[k]).map(([k, label]) => `${label}: ${tot[k]}`)
+        ]
+      };
+    }
+
+    const inr = v => '₹' + Math.round(v).toLocaleString('en-IN');
+
+    function openSalary() {
+      const drivers = [...new Set([...coach.drivers.map(d => d.name), ...loadHistory().map(t => t.driver || 'Unnamed driver')])];
+      document.getElementById('payDriver').innerHTML = (drivers.length ? drivers : ['Unnamed driver']).map(d => `<option>${escHtml(d)}</option>`).join('');
+      if (coach.driver) document.getElementById('payDriver').value = coach.driver;
+      const m = document.getElementById('payMonth');
+      if (!m.value) m.value = monthOf(new Date().toISOString());
+      document.getElementById('paySalary').value = driverRec(document.getElementById('payDriver').value)?.salary ?? PAY_DEFAULTS.salary;
+      document.getElementById('payBonus').value = pay.bonusMax;
+      document.getElementById('payCap').value = pay.capPct;
+      document.getElementById('payRules').innerHTML = salaryRulesHtml();
+      renderSalary();
+      openModal('salaryModal');
+    }
+
+    function onPayDriverChange() {
+      document.getElementById('paySalary').value = driverRec(document.getElementById('payDriver').value)?.salary ?? PAY_DEFAULTS.salary;
+      renderSalary();
+    }
+
+    function salaryRulesHtml() {
+      return `<ol class="list-decimal list-inside space-y-1">
+        <li>Only trips recorded live in this app for this driver in the chosen month count. Minimum ${MIN_TRIPS} trips and ${MIN_KM} km, otherwise no change.</li>
+        <li>Monthly score = distance-weighted average of trip scores (0–100).</li>
+        <li>Bonus: score ≥ 90 and zero serious violations → ${inr(pay.bonusMax)} (maximum). Score ≥ 85 and zero serious → ${inr(pay.bonusMax / 2)}.</li>
+        <li>Otherwise a cut by score band: ${CUT_BANDS.map(([min, c], i) => i === 0 ? `≥${min}: ${c}%` : `${min ? '≥' + min : '<' + CUT_BANDS[i - 1][0]}: ${c}%`).join(' · ')}.</li>
+        <li>Plus ${PER_SERIOUS_PCT}% per serious violation: ${Object.values(SERIOUS).join(', ')}.</li>
+        <li>Total cut never exceeds ${pay.capPct}% of salary.</li>
+        <li>The driver sees every trip report and can dispute an event before salary day; disputed events judged wrong are removed.</li>
+      </ol>`;
+    }
+
+    function renderSalary() {
+      pay = { salary: Math.max(0, +document.getElementById('paySalary').value || 0), bonusMax: Math.max(0, +document.getElementById('payBonus').value || 0),
+        capPct: Math.min(100, Math.max(0, +document.getElementById('payCap').value || 0)) };
+      const rec = driverRec(document.getElementById('payDriver').value);
+      if (rec) rec.salary = pay.salary; // salary is stored per registered driver
+      savePrefs();
+      const r = monthlyEvaluation(document.getElementById('payDriver').value, document.getElementById('payMonth').value, document.getElementById('payDemo').checked);
+      window.lastSalary = r;
+      const head = r.bonus ? `<span class="text-emerald-400">+${inr(r.bonus)} bonus</span>`
+        : r.cutPct ? `<span class="text-red-400">−${r.cutPct}% (−${inr(r.cutAmt)})</span>` : `<span class="text-slate-200">No change</span>`;
+      const li = (arr, cls) => arr.length ? arr.map(t => `<li class="${cls}">${escHtml(t)}</li>`).join('') : '<li class="text-slate-500">None</li>';
+      document.getElementById('payResult').innerHTML = `
+        <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 flex justify-between items-center gap-3">
+          <div>
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Suggested for ${escHtml(r.driver)} · ${r.month}</div>
+            <div class="text-2xl font-extrabold font-mono">${head}</div>
+            <div class="text-xs text-slate-400 mt-1">${escHtml(r.reason)}</div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-[11px] uppercase text-slate-400">Payable</div>
+            <div class="text-xl font-extrabold font-mono text-white">${inr(r.payable)}</div>
+            <div class="text-[11px] text-slate-400">of ${inr(pay.salary)}</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center text-xs font-mono">
+          <div class="p-2 rounded-lg bg-[#070a0f] border border-slate-800"><div class="text-slate-500 text-[10px]">MONTH SCORE</div><div class="text-white font-bold">${r.trips ? r.score + ' (' + gradeOf(r.score) + ')' : '—'}</div></div>
+          <div class="p-2 rounded-lg bg-[#070a0f] border border-slate-800"><div class="text-slate-500 text-[10px]">TRIPS / KM</div><div class="text-white font-bold">${r.trips} / ${r.km.toFixed(1)}</div></div>
+          <div class="p-2 rounded-lg bg-[#070a0f] border border-slate-800"><div class="text-slate-500 text-[10px]">SERIOUS</div><div class="${r.serious ? 'text-red-400' : 'text-emerald-400'} font-bold">${r.serious}</div></div>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-3 text-xs">
+          <div><div class="font-bold text-emerald-400 mb-1">✔ Positives</div><ul class="space-y-0.5 list-disc list-inside">${li(r.positives, 'text-slate-300')}</ul></div>
+          <div><div class="font-bold text-red-400 mb-1">✘ Negatives</div><ul class="space-y-0.5 list-disc list-inside">${li(r.negatives, 'text-slate-300')}</ul></div>
+        </div>`;
+    }
+
+    async function shareSalary() {
+      const r = window.lastSalary;
+      if (!r) return;
+      const text = `Monthly driving evaluation — ${r.driver}, ${r.month}\n` +
+        `Score ${r.trips ? r.score : '—'} · ${r.trips} trips · ${r.km.toFixed(1)} km · serious violations ${r.serious}\n` +
+        `Result: ${r.bonus ? '+' + inr(r.bonus) + ' bonus' : r.cutPct ? '−' + r.cutPct + '% (−' + inr(r.cutAmt) + ')' : 'no change'} → payable ${inr(r.payable)} of ${inr(pay.salary)}\n${r.reason}\n\n` +
+        `Positives:\n${r.positives.map(t => '• ' + t).join('\n')}\n\nNegatives:\n${(r.negatives.length ? r.negatives : ['None']).map(t => '• ' + t).join('\n')}`;
+      if (navigator.share) { try { await navigator.share({ title: 'Monthly driving evaluation', text }); } catch (_) {} return; }
+      await navigator.clipboard.writeText(text);
+      showToast('Evaluation copied to clipboard', 'success');
+    }
+
+    // =========================================================================
+    // 18. DRIVER REGISTRATION — register once; 1 driver → auto-selected, several → pick at app open
+    // =========================================================================
+    // coach.drivers = [{ name, salary }]; coach.driver = selected name
+    const driverRec = name => coach.drivers.find(d => d.name === name);
+
+    function renderDriverChip() {
+      document.getElementById('driverChip').textContent = coach.driver || 'Register driver';
+    }
+
+    function selectDriver(name) {
+      coach.driver = name;
+      savePrefs();
+      renderDriverChip();
+      closeModal('driverModal');
+      showToast(`Driver: ${name}`, 'success');
+    }
+
+    function addDriver() {
+      const name = document.getElementById('newDriverName').value.trim().slice(0, 40);
+      const salary = Math.round(+document.getElementById('newDriverSalary').value);
+      if (!name) { showToast('Enter the driver’s name', 'warn'); return; }
+      if (!(salary >= 0 && salary <= 1000000)) { showToast('Enter a valid monthly salary', 'warn'); return; }
+      if (driverRec(name)) { showToast('A driver with this name is already registered', 'warn'); return; }
+      coach.drivers.push({ name, salary });
+      document.getElementById('newDriverName').value = '';
+      selectDriver(name);
+    }
+
+    function removeDriver(i) {
+      const d = coach.drivers[i];
+      coach.drivers.splice(i, 1); // trip history is kept
+      if (coach.driver === d.name) coach.driver = coach.drivers.length === 1 ? coach.drivers[0].name : '';
+      savePrefs(); renderDriverChip(); openDriverModal();
+      showToast(`${d.name} removed (past trips kept)`, 'info');
+    }
+
+    function openDriverModal() {
+      const n = coach.drivers.length;
+      document.getElementById('driverModalTitle').textContent = n === 0 ? 'Register your driver (one time)' : n > 1 ? 'Who is driving today?' : 'Driver';
+      document.getElementById('driverList').innerHTML = coach.drivers.map((d, i) => `
+        <div class="flex items-center gap-2">
+          <button onclick="selectDriver(coach.drivers[${i}].name)" class="flex-1 text-left px-3 py-2.5 rounded-xl border text-sm font-bold transition
+            ${d.name === coach.driver ? 'bg-cyan-500/15 border-cyan-500/50 text-cyan-200' : 'bg-slate-900/80 border-slate-800 text-white hover:bg-slate-800'}">
+            🧑‍✈️ ${escHtml(d.name)} <span class="text-xs font-mono text-slate-400 ml-1">${inr(d.salary)}/month</span>
+          </button>
+          <button onclick="removeDriver(${i})" title="Remove driver" class="px-2.5 py-2 rounded-lg text-xs text-slate-500 hover:text-red-400 border border-slate-800">✕</button>
+        </div>`).join('');
+      openModal('driverModal');
+    }
+
+    // Called once at app open
+    function initDriverSelection() {
+      renderDriverChip();
+      if (coach.drivers.length === 1) coach.driver = coach.drivers[0].name;
+      else openDriverModal(); // none → register; several → pick (last one highlighted)
+      renderDriverChip();
+    }
+
+    // =========================================================================
     // 16. SELF-TESTS (run on load; silent unless an assertion fails — see console)
     // =========================================================================
     function selfTest() {
@@ -2052,6 +2370,14 @@
       const swings = seq => { const z = { ext: null, dir: 0 }; return seq.filter(v => swingStep(z, v, 8)).length; };
       console.assert(swings([50, 60, 50, 60, 50, 60]) === 4, 'swing at speed');
       console.assert(swings([50, 0, 50, 0, 50]) === 0, 'stop-and-go ignored');
+
+      const cfg = { salary: 15000, bonusMax: 1000, capPct: 10 };
+      console.assert(salaryDecision(92, 0, 10, 100, cfg).bonus === 1000, 'full bonus');
+      console.assert(salaryDecision(86, 0, 10, 100, cfg).bonus === 500, 'half bonus');
+      console.assert(salaryDecision(92, 1, 10, 100, cfg).cutPct === 0.5, 'serious kills bonus, adds 0.5%');
+      console.assert(salaryDecision(80, 2, 10, 100, cfg).cutPct === 3, 'band 2% + 2×0.5%');
+      console.assert(salaryDecision(40, 30, 10, 100, cfg).cutPct === 10, 'cap');
+      console.assert(salaryDecision(95, 0, 3, 100, cfg).bonus === 0 && salaryDecision(40, 9, 10, 10, cfg).cutPct === 0, 'too little data → no change');
 
       const savedDist = state.distanceKm, savedChild = coach.childMode;
       coach.childMode = false; state.distanceKm = 0; resetCoach();
