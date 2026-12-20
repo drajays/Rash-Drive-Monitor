@@ -1,0 +1,1360 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="RashDrive" />
+  <meta name="theme-color" content="#070a0f" />
+  <title>Rash Drive Monitor — Passenger Telemetry Master Tool</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            cockpit: {
+              bg: '#070a0f',
+              panel: '#0e131d',
+              border: '#1c2536',
+              cyan: '#00f0ff',
+              amber: '#f59e0b',
+              crimson: '#ef4444',
+              emerald: '#10b981',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Leaflet.js CSS & JS for Interactive Dark GPS Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      background-color: #070a0f;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .telemetry-card {
+      background: linear-gradient(180deg, rgba(16, 23, 35, 0.95) 0%, rgba(11, 16, 25, 0.98) 100%);
+      border: 1px solid #1c2536;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+    .glow-cyan { text-shadow: 0 0 18px rgba(0, 240, 255, 0.45); }
+    .glow-crimson { text-shadow: 0 0 22px rgba(239, 68, 68, 0.7); }
+    .glow-emerald { text-shadow: 0 0 16px rgba(16, 185, 129, 0.45); }
+
+    @keyframes pulseAlert {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); border-color: #ef4444; }
+      50% { box-shadow: 0 0 28px 4px rgba(239, 68, 68, 0.4); border-color: #ff7b7b; }
+    }
+    .overspeed-flash {
+      animation: pulseAlert 0.8s infinite;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #070a0f; }
+    ::-webkit-scrollbar-thumb { background: #1f2b3d; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334155; }
+
+    /* Leaflet dark overrides */
+    .leaflet-container {
+      background: #090d14 !important;
+      font-family: 'Inter', sans-serif !important;
+    }
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+      background: #0e131d !important;
+      color: #e2e8f0 !important;
+      border: 1px solid #1c2536;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-[9999] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- Top Navigation / Cockpit Header -->
+  <header class="sticky top-0 z-40 bg-[#070a0f]/90 backdrop-blur-md border-b border-[#1c2536] px-3 sm:px-6 py-3">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand & Live Status -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500/20 to-blue-600/20 border border-cyan-500/40 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-extrabold tracking-wide text-white uppercase">Rash Drive Monitor</h1>
+            <span id="modeBadge" class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded-full bg-slate-800 text-slate-300 border border-slate-700">STANDBY</span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Passenger Telemetry Master Tool &bull; GPS + IMU Black Box</p>
+        </div>
+      </div>
+
+      <!-- Quick Action Bar -->
+      <div class="flex items-center flex-wrap gap-2">
+        <!-- Wake Lock Toggle -->
+        <button id="btnWakeLock" onclick="toggleWakeLock()" title="Keep Screen Awake"
+          class="px-3 py-2 rounded-xl text-xs font-semibold bg-[#0e131d] hover:bg-slate-800 border border-[#1c2536] text-slate-300 flex items-center gap-1.5 transition">
+          <span id="wakeDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+          <span class="hidden md:inline">Wake Lock</span>
+        </button>
+
+        <!-- Audio Alert Toggle -->
+        <button id="btnAudio" onclick="toggleAudio()" title="Toggle Speed/Rash Audio Alerts"
+          class="px-3 py-2 rounded-xl text-xs font-semibold bg-[#0e131d] hover:bg-slate-800 border border-cyan-500/40 text-cyan-300 flex items-center gap-1.5 transition">
+          <span id="audioIcon">🔊</span>
+          <span class="hidden md:inline">Alerts</span>
+        </button>
+
+        <!-- History Button -->
+        <button onclick="openModal('historyModal')"
+          class="px-3 py-2 rounded-xl text-xs font-semibold bg-[#0e131d] hover:bg-slate-800 border border-[#1c2536] text-slate-200 transition">
+          Trips (<span id="historyCount">0</span>)
+        </button>
+
+        <!-- Settings Button -->
+        <button onclick="openModal('settingsModal')"
+          class="px-3 py-2 rounded-xl text-xs font-semibold bg-[#0e131d] hover:bg-slate-800 border border-[#1c2536] text-slate-200 transition">
+          ⚙️ Settings
+        </button>
+
+        <!-- iOS / GitHub Guide Button -->
+        <button onclick="openModal('iosGuideModal')"
+          class="px-3 py-2 rounded-xl text-xs font-semibold bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 transition">
+          📱 iOS Guide
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Cockpit Content -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-5 space-y-4">
+
+    <!-- Control Strip: Start/Pause/Stop + Sensor Mode + Demo Triggers -->
+    <section class="telemetry-card rounded-2xl p-3 sm:p-4 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+      <!-- Primary Trip Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnStartLive" onclick="startTrip('live')"
+          class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2">
+          <span>▶</span> Start Live Sensors
+        </button>
+
+        <button id="btnStartDemo" onclick="startTrip('demo')"
+          class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-lg shadow-cyan-500/20 transition flex items-center justify-center gap-2">
+          <span>🧪</span> Demo / Simulate Ride
+        </button>
+
+        <button id="btnPause" onclick="togglePause()" disabled
+          class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-500/20 hover:bg-amber-500/30 disabled:opacity-40 border border-amber-500/40 text-amber-300 transition">
+          ⏸ Pause
+        </button>
+
+        <button id="btnStop" onclick="stopTrip()" disabled
+          class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-red-500/20 hover:bg-red-500/30 disabled:opacity-40 border border-red-500/40 text-red-300 transition">
+          ⏹ Stop & Save
+        </button>
+      </div>
+
+      <!-- Demo Simulation Event Triggers (Visible when in Demo Mode) -->
+      <div id="demoControls" class="hidden flex-wrap items-center gap-2 bg-cyan-950/30 border border-cyan-500/30 rounded-xl p-2">
+        <span class="text-[11px] font-mono font-bold text-cyan-400 uppercase px-1">Inject Event:</span>
+        <button onclick="injectDemoEvent('brake')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-red-500/20 hover:bg-red-500/35 border border-red-500/40 text-red-200 transition">Harsh Brake</button>
+        <button onclick="injectDemoEvent('swerve')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/40 text-amber-200 transition">Sharp Swerve</button>
+        <button onclick="injectDemoEvent('pothole')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-purple-500/20 hover:bg-purple-500/35 border border-purple-500/40 text-purple-200 transition">Pothole Hit</button>
+        <button onclick="injectDemoEvent('overspeed')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/40 text-rose-200 transition">Overspeed</button>
+      </div>
+
+      <!-- Export Controls -->
+      <div class="flex items-center gap-2 justify-end">
+        <button onclick="exportCurrentTrip('json')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+          ⬇ JSON
+        </button>
+        <button onclick="exportCurrentTrip('csv')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+          ⬇ CSV
+        </button>
+      </div>
+    </section>
+
+    <!-- Top Telemetry Grid: Speedometer | Safety Score | G-Force Friction Circle -->
+    <section class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-4">
+
+      <!-- 1. Giant Digital Speedometer (4 cols) -->
+      <div id="speedCard" class="telemetry-card rounded-2xl p-5 xl:col-span-4 flex flex-col justify-between relative overflow-hidden transition-all">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Live Speedometer</span>
+          <div class="flex items-center gap-1.5">
+            <span class="text-[11px] text-slate-400">Limit:</span>
+            <select id="speedLimitSelect" onchange="updateSpeedLimit(this.value)"
+              class="bg-[#070a0f] border border-[#1c2536] rounded-lg px-2 py-1 text-xs font-mono font-bold text-amber-400 focus:outline-none focus:border-cyan-500">
+              <option value="40">40 km/h</option>
+              <option value="60" selected>60 km/h</option>
+              <option value="80">80 km/h</option>
+              <option value="100">100 km/h</option>
+              <option value="120">120 km/h</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="my-4 text-center">
+          <div id="speedValue" class="text-7xl sm:text-8xl font-mono font-extrabold tracking-tight text-cyan-400 glow-cyan leading-none">0</div>
+          <div class="text-xs font-mono uppercase tracking-widest text-slate-400 mt-1">KM / H</div>
+        </div>
+
+        <!-- Speed Bar -->
+        <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800 mb-3">
+          <div id="speedBar" class="h-full bg-gradient-to-r from-emerald-400 via-cyan-400 to-amber-400 transition-all duration-150" style="width: 0%"></div>
+        </div>
+
+        <!-- Mini Speed Stats -->
+        <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800/80 text-center">
+          <div>
+            <div class="text-[10px] uppercase text-slate-400">Max Speed</div>
+            <div id="statMaxSpeed" class="text-sm font-mono font-bold text-white">0 km/h</div>
+          </div>
+          <div>
+            <div class="text-[10px] uppercase text-slate-400">Avg Speed</div>
+            <div id="statAvgSpeed" class="text-sm font-mono font-bold text-white">0 km/h</div>
+          </div>
+          <div>
+            <div class="text-[10px] uppercase text-slate-400">Distance</div>
+            <div id="statDistance" class="text-sm font-mono font-bold text-cyan-300">0.00 km</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Driver Safety Score & Trip Telemetry (4 cols) -->
+      <div class="telemetry-card rounded-2xl p-5 xl:col-span-4 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Driver Safety Score</span>
+          <span id="safetyBadge" class="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/40">SAFE</span>
+        </div>
+
+        <div class="flex items-center justify-center gap-6 my-3">
+          <div class="relative w-32 h-32 flex items-center justify-center">
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="52" fill="none" stroke="#162032" stroke-width="10" />
+              <circle id="scoreRing" cx="60" cy="60" r="52" fill="none" stroke="#10b981" stroke-width="10"
+                stroke-linecap="round" stroke-dasharray="326.72" stroke-dashoffset="0" class="transition-all duration-300" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span id="safetyScoreVal" class="text-4xl font-mono font-extrabold text-emerald-400 glow-emerald">100</span>
+              <span class="text-[10px] uppercase text-slate-400">/ 100</span>
+            </div>
+          </div>
+
+          <div class="space-y-2 text-xs font-mono">
+            <div class="flex justify-between gap-4">
+              <span class="text-slate-400">Duration:</span>
+              <span id="statDuration" class="text-white font-bold">00:00:00</span>
+            </div>
+            <div class="flex justify-between gap-4">
+              <span class="text-slate-400">Peak G:</span>
+              <span id="statMaxG" class="text-amber-400 font-bold">0.00 G</span>
+            </div>
+            <div class="flex justify-between gap-4">
+              <span class="text-slate-400">Vib RMS:</span>
+              <span id="statVibRms" class="text-cyan-300 font-bold">0.00 G</span>
+            </div>
+            <div class="flex justify-between gap-4">
+              <span class="text-slate-400">Incidents:</span>
+              <span id="statIncidents" class="text-red-400 font-bold">0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- GPS Telemetry Footer -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-slate-800/80 text-[11px] font-mono">
+          <div class="bg-[#070a0f] rounded-lg p-2 border border-slate-800/80">
+            <div class="text-slate-500 text-[9px] uppercase">Lat / Lng</div>
+            <div id="gpsCoords" class="text-slate-200 truncate">-- , --</div>
+          </div>
+          <div class="bg-[#070a0f] rounded-lg p-2 border border-slate-800/80">
+            <div class="text-slate-500 text-[9px] uppercase">Accuracy</div>
+            <div id="gpsAcc" class="text-slate-200">-- m</div>
+          </div>
+          <div class="bg-[#070a0f] rounded-lg p-2 border border-slate-800/80">
+            <div class="text-slate-500 text-[9px] uppercase">Heading</div>
+            <div id="gpsHeading" class="text-slate-200">-- °</div>
+          </div>
+          <div class="bg-[#070a0f] rounded-lg p-2 border border-slate-800/80">
+            <div class="text-slate-500 text-[9px] uppercase">Altitude</div>
+            <div id="gpsAlt" class="text-slate-200">-- m</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. 2D G-Force Friction Circle (4 cols) -->
+      <div class="telemetry-card rounded-2xl p-5 md:col-span-2 xl:col-span-4 flex flex-col justify-between">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">2D G-Force Friction Circle</span>
+          <span class="text-[11px] font-mono text-slate-400">
+            X:<span id="valGx" class="text-cyan-300">0.00</span>
+            Y:<span id="valGy" class="text-amber-300">0.00</span>
+            Z:<span id="valGz" class="text-purple-300">0.00</span>
+          </span>
+        </div>
+
+        <div class="relative w-full h-52 sm:h-56 flex items-center justify-center">
+          <canvas id="gForceCanvas" class="w-full h-full block rounded-xl"></canvas>
+        </div>
+
+        <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 pt-2 border-t border-slate-800/80">
+          <span>◀ LEFT SWERVE</span>
+          <span>BRAKE ▲ / ACCEL ▼</span>
+          <span>RIGHT SWERVE ▶</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Middle Row: Live GPS Map & Waveform Graph -->
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+      <!-- Live Interactive GPS Map (7 cols) -->
+      <div class="telemetry-card rounded-2xl p-4 xl:col-span-7 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Live GPS Telemetry Map</span>
+            <span class="flex items-center gap-1 text-[10px] font-mono text-slate-400">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>Safe
+              <span class="w-2 h-2 rounded-full bg-amber-400 ml-1"></span>Caution
+              <span class="w-2 h-2 rounded-full bg-red-500 ml-1"></span>Rash
+            </span>
+          </div>
+          <button onclick="recenterMap()" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 transition">
+            🎯 Re-center
+          </button>
+        </div>
+        <div id="map" class="w-full h-72 sm:h-80 rounded-xl border border-[#1c2536] z-10"></div>
+      </div>
+
+      <!-- Real-Time Vibration & Braking Waveform (5 cols) -->
+      <div class="telemetry-card rounded-2xl p-4 xl:col-span-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Vibration (Z) & Longitudinal (Y) Waveform</span>
+          <div class="flex items-center gap-3 text-[10px] font-mono">
+            <span class="text-cyan-400">━ Vib (Z)</span>
+            <span class="text-amber-400">━ Brake/Accel (Y)</span>
+          </div>
+        </div>
+        <div class="relative w-full h-56 sm:h-64 bg-[#070a0f] rounded-xl border border-[#1c2536] overflow-hidden">
+          <canvas id="waveCanvas" class="w-full h-full block"></canvas>
+        </div>
+        <!-- Passenger Quick Manual Flag Bar -->
+        <div class="mt-3 pt-3 border-t border-slate-800/80">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Back-Seat Passenger Quick Flag</div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button onclick="flagManualIncident('Tailgating')"
+              class="py-2.5 px-2 rounded-xl text-xs font-bold bg-red-500/15 hover:bg-red-500/30 border border-red-500/40 text-red-200 transition active:scale-95">
+              🚗 Tailgating
+            </button>
+            <button onclick="flagManualIncident('Phone Usage')"
+              class="py-2.5 px-2 rounded-xl text-xs font-bold bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 transition active:scale-95">
+              📱 Phone Use
+            </button>
+            <button onclick="flagManualIncident('Wrong Overtake')"
+              class="py-2.5 px-2 rounded-xl text-xs font-bold bg-orange-500/15 hover:bg-orange-500/30 border border-orange-500/40 text-orange-200 transition active:scale-95">
+              ⚡ Bad Overtake
+            </button>
+            <button onclick="flagManualIncident('Red Light Jump')"
+              class="py-2.5 px-2 rounded-xl text-xs font-bold bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 transition active:scale-95">
+              🚦 Signal Jump
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Row: Timestamped Incident Log -->
+    <section class="telemetry-card rounded-2xl p-4">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Live Rash Incident Feed</span>
+          <span id="incidentFeedCount" class="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-red-500/20 text-red-300 border border-red-500/30">0 Events</span>
+        </div>
+        <button onclick="clearIncidents()" class="text-xs text-slate-400 hover:text-slate-200 transition">Clear Feed</button>
+      </div>
+
+      <div id="incidentList" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+        <div class="text-center py-8 text-xs text-slate-500 font-mono">
+          No rash events detected yet. Start Live Sensors or Demo Mode to begin monitoring.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="telemetry-card rounded-2xl max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h2 class="text-base font-bold text-white">Detection Sensitivity Thresholds</h2>
+        <button onclick="closeModal('settingsModal')" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <div class="flex justify-between mb-1">
+            <label class="text-slate-300 font-semibold">Harsh Braking / Accel (G)</label>
+            <span id="lblThreshBrake" class="font-mono text-cyan-400 font-bold">0.45 G</span>
+          </div>
+          <input id="threshBrake" type="range" min="0.25" max="1.0" step="0.05" value="0.45" oninput="updateThresholds()" class="w-full accent-cyan-400" />
+        </div>
+        <div>
+          <div class="flex justify-between mb-1">
+            <label class="text-slate-300 font-semibold">Sharp Turn / Swerve (G)</label>
+            <span id="lblThreshSwerve" class="font-mono text-amber-400 font-bold">0.45 G</span>
+          </div>
+          <input id="threshSwerve" type="range" min="0.25" max="1.0" step="0.05" value="0.45" oninput="updateThresholds()" class="w-full accent-amber-400" />
+        </div>
+        <div>
+          <div class="flex justify-between mb-1">
+            <label class="text-slate-300 font-semibold">Severe Pothole / Bump (G)</label>
+            <span id="lblThreshBump" class="font-mono text-purple-400 font-bold">0.65 G</span>
+          </div>
+          <input id="threshBump" type="range" min="0.35" max="1.5" step="0.05" value="0.65" oninput="updateThresholds()" class="w-full accent-purple-400" />
+        </div>
+      </div>
+      <div class="flex justify-end pt-2 border-t border-slate-800">
+        <button onclick="closeModal('settingsModal')" class="px-4 py-2 rounded-xl text-xs font-bold bg-cyan-500 text-slate-950 hover:bg-cyan-400 transition">Save & Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Trip History Modal -->
+  <div id="historyModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="telemetry-card rounded-2xl max-w-2xl w-full p-5 space-y-4 max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h2 class="text-base font-bold text-white">Saved Trip History (LocalStorage)</h2>
+        <button onclick="closeModal('historyModal')" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+      <div id="historyList" class="space-y-2 overflow-y-auto flex-1 pr-1"></div>
+      <div class="flex justify-between items-center pt-2 border-t border-slate-800">
+        <button onclick="clearAllHistory()" class="text-xs text-red-400 hover:text-red-300">Delete All History</button>
+        <button onclick="closeModal('historyModal')" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-white hover:bg-slate-700 transition">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- iOS & GitHub Pages Guide Modal -->
+  <div id="iosGuideModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="telemetry-card rounded-2xl max-w-lg w-full p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h2 class="text-base font-bold text-cyan-300">📱 iPhone & GitHub Pages Setup (No App Store)</h2>
+        <button onclick="closeModal('iosGuideModal')" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+      <div class="space-y-3 text-xs text-slate-300 leading-relaxed">
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+          <div class="font-bold text-white mb-1">1. Host on GitHub Pages (Free HTTPS)</div>
+          <p>iOS Safari requires <b>HTTPS</b> to access GPS and Accelerometer sensors. Create a public GitHub repo, upload this file as <code class="text-cyan-300">index.html</code>, and enable <b>Settings → Pages → Deploy from main branch</b>.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+          <div class="font-bold text-white mb-1">2. Install on iPhone (Bypass App Store)</div>
+          <p>Open your GitHub Pages URL in <b>Safari</b> on your iPhone → tap the <b>Share</b> button → tap <b>"Add to Home Screen"</b>. It will launch full-screen like a native iOS app!</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+          <div class="font-bold text-white mb-1">3. Grant iOS Motion & GPS Permissions</div>
+          <p>Tap <b>"Start Live Sensors"</b> once you are in the car. iOS will prompt you to allow Location and Motion & Orientation access—tap <b>Allow</b>.</p>
+        </div>
+      </div>
+      <div class="flex justify-end pt-2 border-t border-slate-800">
+        <button onclick="closeModal('iosGuideModal')" class="px-4 py-2 rounded-xl text-xs font-bold bg-cyan-500 text-slate-950 hover:bg-cyan-400 transition">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Application Logic -->
+  <script>
+    // =========================================================================
+    // 1. STATE & CONFIGURATION
+    // =========================================================================
+    const state = {
+      running: false,
+      paused: false,
+      mode: 'standby', // 'standby' | 'live' | 'demo'
+      startTime: null,
+      elapsedSec: 0,
+      speedLimit: 60,
+      audioEnabled: true,
+      wakeLock: null,
+
+      // Live telemetry
+      speed: 0,
+      maxSpeed: 0,
+      speedSum: 0,
+      speedSamples: 0,
+      distanceKm: 0,
+      lat: null,
+      lng: null,
+      accuracy: null,
+      heading: null,
+      altitude: null,
+
+      // G-forces (in G units, 1G = 9.81 m/s^2)
+      gx: 0,
+      gy: 0,
+      gz: 0,
+      maxG: 0,
+      vibBuffer: [],
+      vibRms: 0,
+
+      // Scoring & Incidents
+      safetyScore: 100,
+      incidents: [],
+      routePoints: [],
+      lastEventTime: {},
+
+      // Sensitivity Thresholds
+      thresholds: {
+        brake: 0.45,
+        swerve: 0.45,
+        bump: 0.65
+      },
+
+      // Timers & Handles
+      geoWatchId: null,
+      timerInterval: null,
+      demoInterval: null,
+      demoState: {
+        lat: 26.8467, // Default Lucknow coords for realistic demo
+        lng: 80.9462,
+        bearing: 45,
+        targetSpeed: 48,
+        eventOverride: null,
+        eventTicks: 0
+      }
+    };
+
+    // Canvas & Waveform History
+    const waveHistoryZ = new Array(140).fill(0);
+    const waveHistoryY = new Array(140).fill(0);
+    const gTrail = [];
+
+    // Leaflet Map Globals
+    let map, carMarker, routeLayerGroup, incidentLayerGroup;
+    let audioCtx = null;
+
+    // =========================================================================
+    // 2. INITIALIZATION
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      initMap();
+      initCanvases();
+      renderHistoryCount();
+      requestAnimationFrame(renderLoop);
+    });
+
+    function initMap() {
+      map = L.map('map', { zoomControl: true, attributionControl: false }).setView([26.8467, 80.9462], 14);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        maxZoom: 19
+      }).addTo(map);
+
+      routeLayerGroup = L.layerGroup().addTo(map);
+      incidentLayerGroup = L.layerGroup().addTo(map);
+
+      const carIcon = L.divIcon({
+        className: 'custom-car-marker',
+        html: `<div style="width:16px;height:16px;border-radius:50%;background:#00f0ff;border:3px solid #070a0f;box-shadow:0 0 14px #00f0ff;"></div>`,
+        iconSize: [16, 16],
+        iconAnchor: [8, 8]
+      });
+      carMarker = L.marker([26.8467, 80.9462], { icon: carIcon }).addTo(map);
+    }
+
+    function recenterMap() {
+      if (state.lat && state.lng) {
+        map.setView([state.lat, state.lng], 16, { animate: true });
+      }
+    }
+
+    // =========================================================================
+    // 3. AUDIO ALERTS (Web Audio API — No External Files)
+    // =========================================================================
+    function playBeep(freq = 880, duration = 0.15, type = 'sine') {
+      if (!state.audioEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) { /* Ignore audio errors */ }
+    }
+
+    function toggleAudio() {
+      state.audioEnabled = !state.audioEnabled;
+      document.getElementById('audioIcon').textContent = state.audioEnabled ? '🔊' : '🔇';
+      const btn = document.getElementById('btnAudio');
+      btn.classList.toggle('border-cyan-500/40', state.audioEnabled);
+      btn.classList.toggle('text-cyan-300', state.audioEnabled);
+      btn.classList.toggle('border-[#1c2536]', !state.audioEnabled);
+      btn.classList.toggle('text-slate-400', !state.audioEnabled);
+      showToast(state.audioEnabled ? 'Audio alerts enabled' : 'Audio alerts muted', 'info');
+    }
+
+    // =========================================================================
+    // 4. SCREEN WAKE LOCK API
+    // =========================================================================
+    async function toggleWakeLock() {
+      if (!('wakeLock' in navigator)) {
+        showToast('Wake Lock API not supported on this browser', 'warn');
+        return;
+      }
+      try {
+        if (state.wakeLock) {
+          await state.wakeLock.release();
+          state.wakeLock = null;
+          document.getElementById('wakeDot').className = 'w-2 h-2 rounded-full bg-slate-500';
+          showToast('Screen Wake Lock released', 'info');
+        } else {
+          state.wakeLock = await navigator.wakeLock.request('screen');
+          document.getElementById('wakeDot').className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#10b981]';
+          showToast('Screen Wake Lock active', 'success');
+          state.wakeLock.addEventListener('release', () => {
+            state.wakeLock = null;
+            document.getElementById('wakeDot').className = 'w-2 h-2 rounded-full bg-slate-500';
+          });
+        }
+      } catch (err) {
+        showToast('Could not enable Wake Lock: ' + err.message, 'warn');
+      }
+    }
+
+    // =========================================================================
+    // 5. TRIP LIFECYCLE: START LIVE / START DEMO / PAUSE / STOP
+    // =========================================================================
+    async function startTrip(mode) {
+      if (state.running) stopTrip(false);
+
+      // Reset current trip metrics
+      resetTripState();
+      state.mode = mode;
+      state.running = true;
+      state.paused = false;
+      state.startTime = new Date().toISOString();
+
+      // Update UI buttons
+      document.getElementById('btnPause').disabled = false;
+      document.getElementById('btnStop').disabled = false;
+      document.getElementById('demoControls').classList.toggle('hidden', mode !== 'demo');
+      document.getElementById('demoControls').classList.toggle('flex', mode === 'demo');
+
+      const badge = document.getElementById('modeBadge');
+      if (mode === 'live') {
+        badge.textContent = 'LIVE SENSORS';
+        badge.className = 'px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        await initLiveSensors();
+      } else {
+        badge.textContent = 'DEMO SIM';
+        badge.className = 'px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
+        startDemoSimulation();
+      }
+
+      // Start Duration Timer
+      state.timerInterval = setInterval(() => {
+        if (!state.paused) {
+          state.elapsedSec++;
+          document.getElementById('statDuration').textContent = formatDuration(state.elapsedSec);
+        }
+      }, 1000);
+
+      showToast(mode === 'live' ? 'Live GPS & IMU telemetry started!' : 'Demo ride simulation started!', 'success');
+    }
+
+    async function initLiveSensors() {
+      // 1. iOS 13+ DeviceMotion Permission Request (Must be on user gesture)
+      if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+        try {
+          const perm = await DeviceMotionEvent.requestPermission();
+          if (perm === 'granted') {
+            window.addEventListener('devicemotion', handleDeviceMotion);
+          } else {
+            showToast('Motion sensor permission denied by iOS', 'warn');
+          }
+        } catch (err) {
+          showToast('iOS Motion error: ' + err.message, 'warn');
+        }
+      } else if ('DeviceMotionEvent' in window) {
+        window.addEventListener('devicemotion', handleDeviceMotion);
+      } else {
+        showToast('Accelerometer not available on this device', 'warn');
+      }
+
+      // 2. Geolocation High-Accuracy Watch
+      if ('geolocation' in navigator) {
+        state.geoWatchId = navigator.geolocation.watchPosition(
+          handleGeoPosition,
+          (err) => showToast('GPS Error: ' + err.message, 'warn'),
+          { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
+        );
+      } else {
+        showToast('Geolocation not supported by this browser', 'warn');
+      }
+    }
+
+    function togglePause() {
+      if (!state.running) return;
+      state.paused = !state.paused;
+      const btn = document.getElementById('btnPause');
+      btn.textContent = state.paused ? '▶ Resume' : '⏸ Pause';
+      showToast(state.paused ? 'Telemetry paused' : 'Telemetry resumed', 'info');
+    }
+
+    function stopTrip(save = true) {
+      if (!state.running) return;
+      state.running = false;
+      state.paused = false;
+
+      if (state.geoWatchId !== null) {
+        navigator.geolocation.clearWatch(state.geoWatchId);
+        state.geoWatchId = null;
+      }
+      window.removeEventListener('devicemotion', handleDeviceMotion);
+      clearInterval(state.timerInterval);
+      clearInterval(state.demoInterval);
+
+      document.getElementById('btnPause').disabled = true;
+      document.getElementById('btnPause').textContent = '⏸ Pause';
+      document.getElementById('btnStop').disabled = true;
+      document.getElementById('demoControls').classList.add('hidden');
+      document.getElementById('demoControls').classList.remove('flex');
+
+      const badge = document.getElementById('modeBadge');
+      badge.textContent = 'STANDBY';
+      badge.className = 'px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded-full bg-slate-800 text-slate-300 border border-slate-700';
+
+      if (save && state.elapsedSec > 2) {
+        saveTripToHistory();
+        showToast('Trip stopped & saved to history!', 'success');
+      }
+    }
+
+    function resetTripState() {
+      state.elapsedSec = 0;
+      state.speed = 0;
+      state.maxSpeed = 0;
+      state.speedSum = 0;
+      state.speedSamples = 0;
+      state.distanceKm = 0;
+      state.maxG = 0;
+      state.safetyScore = 100;
+      state.incidents = [];
+      state.routePoints = [];
+      state.lastEventTime = {};
+      state.vibBuffer = [];
+      gTrail.length = 0;
+
+      routeLayerGroup.clearLayers();
+      incidentLayerGroup.clearLayers();
+      document.getElementById('incidentList').innerHTML =
+        `<div class="text-center py-8 text-xs text-slate-500 font-mono">Monitoring active... No rash events detected yet.</div>`;
+      updateTelemetryUI();
+    }
+
+    // =========================================================================
+    // 6. SENSOR HANDLERS (GPS & IMU)
+    // =========================================================================
+    function handleGeoPosition(pos) {
+      if (!state.running || state.paused) return;
+      const { latitude, longitude, speed, accuracy, heading, altitude } = pos.coords;
+
+      // Calculate distance from previous point
+      if (state.lat !== null && state.lng !== null) {
+        const dKm = haversineKm(state.lat, state.lng, latitude, longitude);
+        if (dKm > 0.002 && dKm < 0.5) { // Filter GPS jitter
+          state.distanceKm += dKm;
+          drawRouteSegment(state.lat, state.lng, latitude, longitude, state.speed);
+        }
+      }
+
+      state.lat = latitude;
+      state.lng = longitude;
+      state.accuracy = accuracy ? Math.round(accuracy) : null;
+      state.heading = heading !== null && !isNaN(heading) ? Math.round(heading) : state.heading;
+      state.altitude = altitude !== null && !isNaN(altitude) ? Math.round(altitude) : state.altitude;
+
+      // Speed in m/s -> km/h
+      const speedKmh = speed !== null && speed >= 0 ? speed * 3.6 : 0;
+      processSpeed(speedKmh);
+
+      carMarker.setLatLng([latitude, longitude]);
+      if (state.routePoints.length === 0) map.setView([latitude, longitude], 16);
+      state.routePoints.push({ t: Date.now(), lat: latitude, lng: longitude, speed: Math.round(speedKmh) });
+    }
+
+    function handleDeviceMotion(e) {
+      if (!state.running || state.paused) return;
+      const acc = e.acceleration || e.accelerationIncludingGravity;
+      if (!acc) return;
+
+      // Convert m/s^2 to G-force
+      const gx = (acc.x || 0) / 9.81;
+      const gy = (acc.y || 0) / 9.81;
+      const gz = e.acceleration ? (acc.z || 0) / 9.81 : ((acc.z || 9.81) - 9.81) / 9.81;
+
+      processGForces(gx, gy, gz);
+    }
+
+    function processSpeed(kmh) {
+      state.speed = Math.max(0, kmh);
+      if (state.speed > state.maxSpeed) state.maxSpeed = state.speed;
+      if (state.speed > 1) {
+        state.speedSum += state.speed;
+        state.speedSamples++;
+      }
+
+      // Check Overspeeding
+      const speedCard = document.getElementById('speedCard');
+      if (state.speed > state.speedLimit) {
+        speedCard.classList.add('overspeed-flash');
+        logRashEvent('Overspeeding', `${Math.round(state.speed)} km/h (Limit ${state.speedLimit})`, 'high', 8000);
+      } else {
+        speedCard.classList.remove('overspeed-flash');
+      }
+      updateTelemetryUI();
+    }
+
+    function processGForces(gx, gy, gz) {
+      state.gx = gx;
+      state.gy = gy;
+      state.gz = gz;
+
+      const totalG = Math.sqrt(gx * gx + gy * gy + gz * gz);
+      if (totalG > state.maxG) state.maxG = totalG;
+
+      // Rolling Vibration RMS (Z-axis)
+      state.vibBuffer.push(gz * gz);
+      if (state.vibBuffer.length > 25) state.vibBuffer.shift();
+      const meanSq = state.vibBuffer.reduce((a, b) => a + b, 0) / state.vibBuffer.length;
+      state.vibRms = Math.sqrt(meanSq);
+
+      // Push to waveform & trail
+      waveHistoryZ.push(gz); waveHistoryZ.shift();
+      waveHistoryY.push(gy); waveHistoryY.shift();
+      gTrail.push({ x: gx, y: gy });
+      if (gTrail.length > 18) gTrail.shift();
+
+      // Automatic Rash Event Detection
+      if (gy < -state.thresholds.brake) {
+        logRashEvent('Harsh Braking', `${Math.abs(gy).toFixed(2)} G`, 'high', 3500);
+      } else if (gy > state.thresholds.brake) {
+        logRashEvent('Rapid Acceleration', `+${gy.toFixed(2)} G`, 'medium', 3500);
+      }
+      if (Math.abs(gx) > state.thresholds.swerve) {
+        const dir = gx > 0 ? 'Right' : 'Left';
+        logRashEvent(`Sharp ${dir} Swerve`, `${Math.abs(gx).toFixed(2)} G`, 'high', 3500);
+      }
+      if (Math.abs(gz) > state.thresholds.bump) {
+        logRashEvent('Severe Pothole / Impact', `${Math.abs(gz).toFixed(2)} G`, 'medium', 3000);
+      }
+
+      updateTelemetryUI();
+    }
+
+    // =========================================================================
+    // 7. DEMO / SIMULATION ENGINE
+    // =========================================================================
+    function startDemoSimulation() {
+      const ds = state.demoState;
+      ds.lat = 26.8467;
+      ds.lng = 80.9462;
+      ds.bearing = 55;
+      ds.targetSpeed = 48;
+      map.setView([ds.lat, ds.lng], 16);
+
+      state.demoInterval = setInterval(() => {
+        if (!state.running || state.paused) return;
+
+        // Smooth speed drift
+        let gx = (Math.random() - 0.5) * 0.08;
+        let gy = (Math.random() - 0.5) * 0.08;
+        let gz = (Math.random() - 0.5) * 0.12;
+
+        if (ds.eventOverride && ds.eventTicks > 0) {
+          ds.eventTicks--;
+          if (ds.eventOverride === 'brake') {
+            gy = -0.68 - Math.random() * 0.15;
+            ds.targetSpeed = Math.max(12, state.speed - 14);
+          } else if (ds.eventOverride === 'swerve') {
+            gx = (Math.random() > 0.5 ? 1 : -1) * (0.62 + Math.random() * 0.15);
+            ds.bearing += gx * 12;
+          } else if (ds.eventOverride === 'pothole') {
+            gz = 0.85 + Math.random() * 0.25;
+          } else if (ds.eventOverride === 'overspeed') {
+            ds.targetSpeed = state.speedLimit + 24;
+            gy = 0.28;
+          }
+          if (ds.eventTicks === 0) ds.eventOverride = null;
+        } else {
+          ds.targetSpeed = 45 + Math.sin(Date.now() / 4000) * 10;
+        }
+
+        const newSpeed = state.speed + (ds.targetSpeed - state.speed) * 0.22;
+        const distStepKm = (newSpeed / 3600) * 0.15; // 150ms tick
+        ds.bearing += (Math.random() - 0.5) * 2.5;
+
+        const rad = (ds.bearing * Math.PI) / 180;
+        const newLat = ds.lat + (distStepKm / 111) * Math.cos(rad);
+        const newLng = ds.lng + (distStepKm / (111 * Math.cos(ds.lat * Math.PI / 180))) * Math.sin(rad);
+
+        drawRouteSegment(ds.lat, ds.lng, newLat, newLng, newSpeed);
+        ds.lat = newLat;
+        ds.lng = newLng;
+        state.lat = newLat;
+        state.lng = newLng;
+        state.accuracy = 5;
+        state.heading = Math.round((ds.bearing + 360) % 360);
+        state.altitude = 123;
+        state.distanceKm += distStepKm;
+
+        carMarker.setLatLng([newLat, newLng]);
+        map.panTo([newLat, newLng], { animate: true, duration: 0.15 });
+        state.routePoints.push({ t: Date.now(), lat: newLat, lng: newLng, speed: Math.round(newSpeed) });
+
+        processSpeed(newSpeed);
+        processGForces(gx, gy, gz);
+      }, 150);
+    }
+
+    function injectDemoEvent(type) {
+      if (state.mode !== 'demo') return;
+      state.demoState.eventOverride = type;
+      state.demoState.eventTicks = type === 'overspeed' ? 14 : 5;
+      showToast(`Simulating: ${type.toUpperCase()}`, 'warn');
+    }
+
+    // =========================================================================
+    // 8. INCIDENT LOGGING & SAFETY SCORE
+    // =========================================================================
+    function logRashEvent(type, valueStr, severity = 'medium', cooldownMs = 3000) {
+      const now = Date.now();
+      if (state.lastEventTime[type] && now - state.lastEventTime[type] < cooldownMs) return;
+      state.lastEventTime[type] = now;
+
+      const penalty = severity === 'high' ? 6 : 3;
+      state.safetyScore = Math.max(0, state.safetyScore - penalty);
+
+      const incident = {
+        id: now,
+        time: new Date().toLocaleTimeString(),
+        type,
+        value: valueStr,
+        severity,
+        lat: state.lat ? state.lat.toFixed(5) : 'N/A',
+        lng: state.lng ? state.lng.toFixed(5) : 'N/A',
+        speed: Math.round(state.speed)
+      };
+      state.incidents.unshift(incident);
+
+      // Audio beep
+      playBeep(severity === 'high' ? 920 : 660, 0.18, 'sawtooth');
+
+      // Add Map Marker
+      if (state.lat && state.lng) {
+        const color = severity === 'high' ? '#ef4444' : '#f59e0b';
+        L.circleMarker([state.lat, state.lng], {
+          radius: 7, fillColor: color, color: '#fff', weight: 1.5, fillOpacity: 0.9
+        }).bindPopup(`<b>${type}</b><br/>${valueStr}<br/>Speed: ${incident.speed} km/h<br/>${incident.time}`)
+          .addTo(incidentLayerGroup);
+      }
+
+      renderIncidentFeed();
+      updateTelemetryUI();
+    }
+
+    function flagManualIncident(label) {
+      if (!state.running) {
+        showToast('Start Live Sensors or Demo Mode first to log flags', 'warn');
+        return;
+      }
+      logRashEvent(`Manual Flag: ${label}`, `${Math.round(state.speed)} km/h`, 'high', 1000);
+      showToast(`Flagged: ${label}`, 'warn');
+    }
+
+    function clearIncidents() {
+      state.incidents = [];
+      incidentLayerGroup.clearLayers();
+      renderIncidentFeed();
+      updateTelemetryUI();
+    }
+
+    function renderIncidentFeed() {
+      const container = document.getElementById('incidentList');
+      document.getElementById('incidentFeedCount').textContent = `${state.incidents.length} Events`;
+
+      if (state.incidents.length === 0) {
+        container.innerHTML = `<div class="text-center py-8 text-xs text-slate-500 font-mono">No rash events recorded.</div>`;
+        return;
+      }
+
+      container.innerHTML = state.incidents.map(inc => {
+        const isHigh = inc.severity === 'high';
+        const borderClass = isHigh ? 'border-red-500/40 bg-red-950/20' : 'border-amber-500/40 bg-amber-950/20';
+        const badgeClass = isHigh ? 'bg-red-500/20 text-red-300' : 'bg-amber-500/20 text-amber-300';
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border ${borderClass} text-xs">
+            <div class="flex items-center gap-2.5">
+              <span class="font-mono text-slate-400">${inc.time}</span>
+              <span class="px-2 py-0.5 rounded-md font-bold ${badgeClass}">${inc.type}</span>
+              <span class="font-mono font-bold text-white">${inc.value}</span>
+            </div>
+            <div class="font-mono text-[11px] text-slate-400">
+              ${inc.speed} km/h &bull; ${inc.lat}, ${inc.lng}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function drawRouteSegment(lat1, lng1, lat2, lng2, speed) {
+      let color = '#10b981'; // Emerald safe
+      if (speed > state.speedLimit) color = '#ef4444'; // Crimson overspeed
+      else if (speed > state.speedLimit * 0.85) color = '#f59e0b'; // Amber caution
+
+      L.polyline([[lat1, lng1], [lat2, lng2]], { color, weight: 4, opacity: 0.85 }).addTo(routeLayerGroup);
+    }
+
+    // =========================================================================
+    // 9. UI UPDATES & CANVAS RENDERING
+    // =========================================================================
+    function updateTelemetryUI() {
+      const spd = Math.round(state.speed);
+      const speedEl = document.getElementById('speedValue');
+      speedEl.textContent = spd;
+      if (spd > state.speedLimit) {
+        speedEl.className = 'text-7xl sm:text-8xl font-mono font-extrabold tracking-tight text-red-500 glow-crimson leading-none';
+      } else {
+        speedEl.className = 'text-7xl sm:text-8xl font-mono font-extrabold tracking-tight text-cyan-400 glow-cyan leading-none';
+      }
+
+      const pct = Math.min(100, (state.speed / Math.max(state.speedLimit * 1.3, 100)) * 100);
+      document.getElementById('speedBar').style.width = `${pct}%`;
+
+      document.getElementById('statMaxSpeed').textContent = `${Math.round(state.maxSpeed)} km/h`;
+      const avg = state.speedSamples > 0 ? Math.round(state.speedSum / state.speedSamples) : 0;
+      document.getElementById('statAvgSpeed').textContent = `${avg} km/h`;
+      document.getElementById('statDistance').textContent = `${state.distanceKm.toFixed(2)} km`;
+
+      // Safety Score Ring & Badge
+      const score = Math.round(state.safetyScore);
+      document.getElementById('safetyScoreVal').textContent = score;
+      const offset = 326.72 - (326.72 * score) / 100;
+      const ring = document.getElementById('scoreRing');
+      const badge = document.getElementById('safetyBadge');
+      ring.style.strokeDashoffset = offset;
+
+      if (score >= 85) {
+        ring.style.stroke = '#10b981';
+        badge.textContent = 'SAFE';
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/40';
+      } else if (score >= 65) {
+        ring.style.stroke = '#f59e0b';
+        badge.textContent = 'CAUTIOUS';
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-amber-500/15 text-amber-400 border border-amber-500/40';
+      } else if (score >= 40) {
+        ring.style.stroke = '#f97316';
+        badge.textContent = 'AGGRESSIVE';
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-orange-500/15 text-orange-400 border border-orange-500/40';
+      } else {
+        ring.style.stroke = '#ef4444';
+        badge.textContent = 'DANGEROUS';
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-red-500/15 text-red-400 border border-red-500/40';
+      }
+
+      document.getElementById('statMaxG').textContent = `${state.maxG.toFixed(2)} G`;
+      document.getElementById('statVibRms').textContent = `${state.vibRms.toFixed(2)} G`;
+      document.getElementById('statIncidents').textContent = state.incidents.length;
+
+      document.getElementById('valGx').textContent = state.gx.toFixed(2);
+      document.getElementById('valGy').textContent = state.gy.toFixed(2);
+      document.getElementById('valGz').textContent = state.gz.toFixed(2);
+
+      document.getElementById('gpsCoords').textContent = state.lat ? `${state.lat.toFixed(4)}, ${state.lng.toFixed(4)}` : '-- , --';
+      document.getElementById('gpsAcc').textContent = state.accuracy !== null ? `±${state.accuracy} m` : '-- m';
+      document.getElementById('gpsHeading').textContent = state.heading !== null ? `${state.heading}°` : '-- °';
+      document.getElementById('gpsAlt').textContent = state.altitude !== null ? `${state.altitude} m` : '-- m';
+    }
+
+    // Responsive Canvas Setup
+    let gCanvas, gCtx, wCanvas, wCtx;
+    function initCanvases() {
+      gCanvas = document.getElementById('gForceCanvas');
+      gCtx = gCanvas.getContext('2d');
+      wCanvas = document.getElementById('waveCanvas');
+      wCtx = wCanvas.getContext('2d');
+
+      const resize = () => {
+        [gCanvas, wCanvas].forEach(c => {
+          const rect = c.parentElement.getBoundingClientRect();
+          const dpr = window.devicePixelRatio || 1;
+          c.width = rect.width * dpr;
+          c.height = rect.height * dpr;
+          c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+        });
+      };
+      resize();
+      window.addEventListener('resize', resize);
+    }
+
+    function renderLoop() {
+      drawGForceCircle();
+      drawWaveform();
+      requestAnimationFrame(renderLoop);
+    }
+
+    function drawGForceCircle() {
+      const w = gCanvas.clientWidth;
+      const h = gCanvas.clientHeight;
+      const cx = w / 2;
+      const cy = h / 2;
+      const r = Math.min(w, h) * 0.42;
+
+      gCtx.clearRect(0, 0, w, h);
+
+      // Concentric rings (0.25G, 0.5G, 1.0G)
+      [0.33, 0.66, 1.0].forEach((frac, i) => {
+        gCtx.beginPath();
+        gCtx.arc(cx, cy, r * frac, 0, Math.PI * 2);
+        gCtx.strokeStyle = i === 2 ? 'rgba(239, 68, 68, 0.45)' : 'rgba(51, 65, 85, 0.6)';
+        gCtx.lineWidth = i === 2 ? 1.5 : 1;
+        gCtx.stroke();
+      });
+
+      // Crosshairs
+      gCtx.strokeStyle = 'rgba(51, 65, 85, 0.5)';
+      gCtx.beginPath();
+      gCtx.moveTo(cx - r, cy); gCtx.lineTo(cx + r, cy);
+      gCtx.moveTo(cx, cy - r); gCtx.lineTo(cx, cy + r);
+      gCtx.stroke();
+
+      // Trail
+      gTrail.forEach((pt, idx) => {
+        const px = cx + Math.max(-1, Math.min(1, pt.x)) * r;
+        const py = cy + Math.max(-1, Math.min(1, pt.y)) * r;
+        gCtx.beginPath();
+        gCtx.arc(px, py, 3, 0, Math.PI * 2);
+        gCtx.fillStyle = `rgba(0, 240, 255, ${(idx / gTrail.length) * 0.45})`;
+        gCtx.fill();
+      });
+
+      // Live G Ball
+      const bx = cx + Math.max(-1, Math.min(1, state.gx)) * r;
+      const by = cy + Math.max(-1, Math.min(1, state.gy)) * r;
+      const mag = Math.sqrt(state.gx * state.gx + state.gy * state.gy);
+      const ballColor = mag > state.thresholds.brake ? '#ef4444' : mag > 0.25 ? '#f59e0b' : '#00f0ff';
+
+      gCtx.beginPath();
+      gCtx.arc(bx, by, 8, 0, Math.PI * 2);
+      gCtx.fillStyle = ballColor;
+      gCtx.shadowColor = ballColor;
+      gCtx.shadowBlur = 14;
+      gCtx.fill();
+      gCtx.shadowBlur = 0;
+    }
+
+    function drawWaveform() {
+      const w = wCanvas.clientWidth;
+      const h = wCanvas.clientHeight;
+      const mid = h / 2;
+
+      wCtx.clearRect(0, 0, w, h);
+
+      // Center zero line
+      wCtx.strokeStyle = 'rgba(51, 65, 85, 0.5)';
+      wCtx.beginPath();
+      wCtx.moveTo(0, mid); wCtx.lineTo(w, mid);
+      wCtx.stroke();
+
+      const drawSeries = (arr, color) => {
+        wCtx.beginPath();
+        wCtx.strokeStyle = color;
+        wCtx.lineWidth = 2;
+        arr.forEach((val, i) => {
+          const x = (i / (arr.length - 1)) * w;
+          const y = mid - Math.max(-1.2, Math.min(1.2, val)) * (h * 0.38);
+          if (i === 0) wCtx.moveTo(x, y);
+          else wCtx.lineTo(x, y);
+        });
+        wCtx.stroke();
+      };
+
+      drawSeries(waveHistoryZ, '#00f0ff');
+      drawSeries(waveHistoryY, '#f59e0b');
+    }
+
+    // =========================================================================
+    // 10. SETTINGS, EXPORT (JSON/CSV) & LOCALSTORAGE HISTORY
+    // =========================================================================
+    function updateSpeedLimit(val) {
+      state.speedLimit = Number(val);
+      showToast(`Speed limit set to ${state.speedLimit} km/h`, 'info');
+    }
+
+    function updateThresholds() {
+      state.thresholds.brake = parseFloat(document.getElementById('threshBrake').value);
+      state.thresholds.swerve = parseFloat(document.getElementById('threshSwerve').value);
+      state.thresholds.bump = parseFloat(document.getElementById('threshBump').value);
+      document.getElementById('lblThreshBrake').textContent = `${state.thresholds.brake.toFixed(2)} G`;
+      document.getElementById('lblThreshSwerve').textContent = `${state.thresholds.swerve.toFixed(2)} G`;
+      document.getElementById('lblThreshBump').textContent = `${state.thresholds.bump.toFixed(2)} G`;
+    }
+
+    function buildTripReport() {
+      return {
+        app: 'Rash Drive Monitor',
+        mode: state.mode,
+        startTime: state.startTime || new Date().toISOString(),
+        durationSec: state.elapsedSec,
+        safetyScore: Math.round(state.safetyScore),
+        maxSpeedKmh: Math.round(state.maxSpeed),
+        avgSpeedKmh: state.speedSamples > 0 ? Math.round(state.speedSum / state.speedSamples) : 0,
+        distanceKm: Number(state.distanceKm.toFixed(2)),
+        maxGForce: Number(state.maxG.toFixed(2)),
+        incidentCount: state.incidents.length,
+        incidents: state.incidents
+      };
+    }
+
+    function exportCurrentTrip(format) {
+      const report = buildTripReport();
+      const ts = new Date().toISOString().replace(/[:.]/g, '-');
+      if (format === 'json') {
+        downloadFile(`rash-drive-report-${ts}.json`, JSON.stringify(report, null, 2), 'application/json');
+      } else {
+        const header = 'Time,Event Type,Value,Severity,Speed(km/h),Latitude,Longitude\n';
+        const rows = report.incidents.map(i =>
+          `"${i.time}","${i.type}","${i.value}","${i.severity}",${i.speed},${i.lat},${i.lng}`
+        ).join('\n');
+        downloadFile(`rash-drive-incidents-${ts}.csv`, header + rows, 'text/csv');
+      }
+      showToast(`Exported ${format.toUpperCase()} report`, 'success');
+    }
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function saveTripToHistory() {
+      const history = JSON.parse(localStorage.getItem('rashDriveHistory') || '[]');
+      history.unshift(buildTripReport());
+      localStorage.setItem('rashDriveHistory', JSON.stringify(history.slice(0, 25)));
+      renderHistoryCount();
+    }
+
+    function renderHistoryCount() {
+      const history = JSON.parse(localStorage.getItem('rashDriveHistory') || '[]');
+      document.getElementById('historyCount').textContent = history.length;
+    }
+
+    function renderHistoryModal() {
+      const history = JSON.parse(localStorage.getItem('rashDriveHistory') || '[]');
+      const container = document.getElementById('historyList');
+      if (history.length === 0) {
+        container.innerHTML = `<div class="text-center py-8 text-xs text-slate-500 font-mono">No saved trips yet.</div>`;
+        return;
+      }
+      container.innerHTML = history.map((t, idx) => `
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div>
+            <div class="font-bold text-white">${new Date(t.startTime).toLocaleString()} <span class="text-[10px] font-mono text-cyan-400 uppercase ml-1">[${t.mode}]</span></div>
+            <div class="font-mono text-slate-400 mt-1">
+              Score: <b class="text-emerald-400">${t.safetyScore}/100</b> &bull; Max: ${t.maxSpeedKmh} km/h &bull; Dist: ${t.distanceKm} km &bull; Events: <b class="text-red-400">${t.incidentCount}</b>
+            </div>
+          </div>
+          <button onclick="exportHistoryItem(${idx})" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-semibold">⬇ JSON</button>
+        </div>
+      `).join('');
+    }
+
+    function exportHistoryItem(idx) {
+      const history = JSON.parse(localStorage.getItem('rashDriveHistory') || '[]');
+      if (history[idx]) {
+        downloadFile(`trip-${idx + 1}.json`, JSON.stringify(history[idx], null, 2), 'application/json');
+      }
+    }
+
+    function clearAllHistory() {
+      localStorage.removeItem('rashDriveHistory');
+      renderHistoryCount();
+      renderHistoryModal();
+      showToast('Trip history cleared', 'info');
+    }
+
+    // =========================================================================
+    // 11. UTILITIES (Modals, Toasts, Haversine, Time)
+    // =========================================================================
+    function openModal(id) {
+      if (id === 'historyModal') renderHistoryModal();
+      document.getElementById(id).classList.remove('hidden');
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function showToast(msg, type = 'info') {
+      const colors = {
+        info: 'border-cyan-500/50 bg-[#0e131d] text-cyan-200',
+        success: 'border-emerald-500/50 bg-[#0e131d] text-emerald-200',
+        warn: 'border-amber-500/50 bg-[#0e131d] text-amber-200'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border shadow-xl text-xs font-semibold ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      const container = document.getElementById('toastContainer');
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3200);
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = ((lat2 - lat1) * Math.PI) / 180;
+      const dLon = ((lon2 - lon1) * Math.PI) / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function formatDuration(sec) {
+      const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+  </script>
+</body>
+</html>
