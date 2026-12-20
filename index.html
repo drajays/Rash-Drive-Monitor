@@ -194,6 +194,14 @@
           <span>▶</span> Start Live Sensors
         </button>
 
+        <button id="btnAlwaysOn" onclick="enableAlwaysOn()" title="Asks all permissions, keeps the screen awake and monitoring until you press Stop"
+          class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-500 hover:bg-indigo-400 text-white shadow-lg shadow-indigo-500/20 transition flex items-center justify-center gap-2">
+          <span>🛡️</span> Always-On Monitoring
+        </button>
+
+        <button onclick="enterPocketMode()" title="Dim, battery-saving screen while monitoring"
+          class="px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">🌙 Pocket</button>
+
         <button id="btnStartDemo" onclick="startTrip('demo')"
           class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-lg shadow-cyan-500/20 transition flex items-center justify-center gap-2">
           <span>🧪</span> Demo / Simulate Ride
@@ -521,6 +529,15 @@
     </div>
   </div>
 
+  <!-- Pocket Mode: near-black screen that keeps monitoring (black pixels save battery on OLED iPhones) -->
+  <div id="pocketMode" onclick="pocketTap()" class="fixed inset-0 z-[60] hidden bg-black flex flex-col items-center justify-center select-none">
+    <div class="text-[11px] tracking-widest text-slate-700 uppercase">🛡️ Always-on monitoring</div>
+    <div id="pmSpeed" class="text-8xl font-mono font-extrabold text-slate-600 mt-2">0</div>
+    <div class="text-xs text-slate-700">km/h · limit <span id="pmLimit">--</span> · score <span id="pmScore">100</span></div>
+    <div id="pmWarn" class="mt-6 text-base text-slate-600 text-center px-6"></div>
+    <div class="absolute bottom-8 text-[11px] text-slate-700 text-center px-6">Double-tap to exit · Don’t press the side button — a locked iPhone pauses all web apps</div>
+  </div>
+
   <!-- Driver Registration / Selection Modal -->
   <div id="driverModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="telemetry-card rounded-2xl max-w-md w-full p-5 space-y-4 max-h-[85vh] overflow-y-auto">
@@ -615,7 +632,11 @@
           <p>Any orientation works — the app learns which way the car points from GPS (IMU shows <b>Calibrated ✓</b> after a few speed changes). A dashboard/seat-back mount gives the cleanest data; picking the phone up pauses detection briefly.</p>
         </div>
         <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
-          <div class="font-bold text-white mb-1">5. MacBook</div>
+          <div class="font-bold text-white mb-1">5. Screen lock</div>
+          <p>iPhone pauses every web app when the screen locks. Tap <b>🛡️ Always-On Monitoring</b>: it asks all permissions, keeps the screen awake until you press Stop, and switches to a dark battery-saving Pocket screen. Keep the phone on a charger for long trips and don’t press the side button. Any unmonitored time is shown in the trip report.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+          <div class="font-bold text-white mb-1">6. MacBook</div>
           <p>Macs have no accelerometer, so it runs <b>GPS-only</b>: speed, braking and turns come from location changes (works best with an iPhone hotspot so macOS gets a good location fix).</p>
         </div>
       </div>
@@ -824,7 +845,7 @@
         badge.textContent = 'LIVE SENSORS';
         badge.className = 'px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
         await initLiveSensors();
-        if (!state.wakeLock) toggleWakeLock();
+        await acquireWakeLock();
       } else {
         badge.textContent = 'DEMO SIM';
         badge.className = 'px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
@@ -886,6 +907,7 @@
 
     function stopTrip(save = true) {
       if (!state.running) return;
+      if (alwaysOn) disableAlwaysOn();
       state.running = false;
       state.paused = false;
 
@@ -1652,7 +1674,7 @@
       pen: Object.fromEntries(CATS.map(c => [c, 0])), hSum: 0, hN: 0,
       scores: { overall: 100, speed: 100, brake: 100, corner: 100, lane: 100, consistency: 100, rules: 100, alertness: 100, comfort: 100 },
       overSince: null, lastSpeed: 0, lastSpoken: {},
-      stats: { overSec: 0, maxOver: 0, movingSec: 0, straightSec: 0, driftSec: 0, laneChanges: 0, signals: 0, signalsFast: 0, breakers: 0, breakersFast: 0, speedSwings: 0 },
+      stats: { gapSec: 0, overSec: 0, maxOver: 0, movingSec: 0, straightSec: 0, driftSec: 0, laneChanges: 0, signals: 0, signalsFast: 0, breakers: 0, breakersFast: 0, speedSwings: 0 },
       lane: { sign: 0, t: 0, peak: 0, changes: [], rev: [], absSum: 0, n: 0, win: [] },
       swing: { ext: null, dir: 0, times: [] },
       pass: { signal: null, breaker: null },
@@ -1665,7 +1687,7 @@
       const now = Date.now();
       if (state.lastEventTime[type] && now - state.lastEventTime[type] < cooldownMs) return;
       state.lastEventTime[type] = now;
-      coach.pen[cat] += weight ?? (severity === 'high' ? 5 : 3);
+      if (cat in coach.pen) coach.pen[cat] += weight ?? (severity === 'high' ? 5 : 3);
 
       const incident = {
         id: now, time: new Date().toLocaleTimeString(), type, value: valueStr, severity, cat,
@@ -1936,7 +1958,7 @@
       const now = Date.now(), s = computeScores(), lim = state.speedLimit, p = prof();
       const kids = coach.childMode ? ' Children on board.' : '';
       if (state.speed > lim + OVER_TOL_KMH) coach.overSince ??= now; else coach.overSince = null;
-      const recent = state.incidents.filter(i => i.cat !== 'speed' && !i.type.startsWith('Manual') && now - i.id < 300000).length;
+      const recent = state.incidents.filter(i => i.cat !== 'speed' && i.cat !== 'info' && !i.type.startsWith('Manual') && now - i.id < 300000).length;
       const ahead = featureAhead();
       const aheadMax = ahead && (ahead.kind === 'breaker' ? p.breakerKmh : p.junctionKmh);
       const hr = new Date().getHours();
@@ -1989,6 +2011,7 @@
       document.getElementById('imuStatus').textContent = imuStatusText();
       document.getElementById('subScores').innerHTML = scoreBars(s);
       coach.lastSpeed = state.speed;
+      updatePocket();
     }
 
     function countEvents(incidents) {
@@ -2116,7 +2139,7 @@
           ['Bumps hit at speed (sensor)', n.breakerFast - st.breakersFast],
           ['Passenger flags (red light)', `${n.flags} (${n.redLight})`]]],
         ['Alertness', [['Drowsiness alerts', n.drowsy || 0]]],
-        ['Overall', [['Incidents per 10 km', per10], ['Rough-road jolts (not penalised much)', n.roughRoad]]]
+        ['Overall', [['Not monitored (screen locked / app left)', `${Math.round(st.gapSec || 0)} s`], ['Incidents per 10 km', per10], ['Rough-road jolts (not penalised much)', n.roughRoad]]]
       ];
     }
 
@@ -2422,7 +2445,7 @@
     // =========================================================================
     // 19. APP UPDATE — keep the installed app in sync with GitHub
     // =========================================================================
-    const APP_VERSION = '2026.12.20-5'; // bump on every release
+    const APP_VERSION = '2026.12.20-6'; // bump on every release
 
     async function checkForUpdate(silent = true) {
       try {
@@ -2445,6 +2468,86 @@
       if (reg) await reg.update().catch(() => {});
       location.replace(location.pathname + '?v=' + Date.now());
     }
+
+    // =========================================================================
+    // 20. ALWAYS-ON MODE — iOS freezes web apps when the screen locks (no permission can change that),
+    //     so keep the screen awake for the whole trip, dim it with Pocket mode, and record any gap honestly.
+    // =========================================================================
+    let alwaysOn = false, hiddenAt = null, pocketTaps = 0;
+
+    async function acquireWakeLock() {
+      if (state.wakeLock) return true;
+      if (!('wakeLock' in navigator)) return false;
+      try {
+        state.wakeLock = await navigator.wakeLock.request('screen');
+        document.getElementById('wakeDot').className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#10b981]';
+        state.wakeLock.addEventListener('release', () => {
+          state.wakeLock = null;
+          document.getElementById('wakeDot').className = 'w-2 h-2 rounded-full bg-slate-500';
+        });
+        return true;
+      } catch (_) { return false; }
+    }
+
+    // One tap asks for every permission (iOS only shows prompts from a tap), then starts and locks in monitoring
+    async function enableAlwaysOn() {
+      if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+        try { await DeviceMotionEvent.requestPermission(); } catch (_) {}
+      }
+      if ('speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance('')); // unlock voice
+      if (!state.running) await startTrip('live');
+      if (!state.running) return; // e.g. no driver registered yet
+      const awake = await acquireWakeLock();
+      alwaysOn = true;
+      document.getElementById('btnAlwaysOn').classList.add('ring-2', 'ring-emerald-400');
+      showToast(awake ? '🛡️ Always-On: screen stays awake until you press Stop. Don’t press the side button.'
+        : '⚠️ This browser can’t keep the screen awake: set Settings → Display → Auto-Lock → Never during trips.', awake ? 'success' : 'warn');
+      enterPocketMode();
+    }
+
+    function disableAlwaysOn() {
+      alwaysOn = false;
+      document.getElementById('btnAlwaysOn').classList.remove('ring-2', 'ring-emerald-400');
+      exitPocketMode();
+      if (state.wakeLock) state.wakeLock.release().catch(() => {});
+    }
+
+    function enterPocketMode() { document.getElementById('pocketMode').classList.remove('hidden'); updatePocket(); }
+    function exitPocketMode() { document.getElementById('pocketMode').classList.add('hidden'); }
+    function pocketTap() { // double-tap to exit (iOS doesn't fire dblclick reliably)
+      pocketTaps++;
+      setTimeout(() => pocketTaps = 0, 450);
+      if (pocketTaps >= 2) exitPocketMode();
+    }
+
+    function updatePocket() {
+      if (document.getElementById('pocketMode').classList.contains('hidden')) return;
+      const over = state.speed > state.speedLimit + OVER_TOL_KMH;
+      const sp = document.getElementById('pmSpeed');
+      sp.textContent = Math.round(state.speed);
+      sp.className = `text-8xl font-mono font-extrabold mt-2 ${over ? 'text-red-600' : 'text-slate-600'}`;
+      document.getElementById('pmLimit').textContent = state.speedLimit;
+      document.getElementById('pmScore').textContent = Math.round(state.safetyScore);
+      const w = document.getElementById('warnText').textContent, danger = document.getElementById('warnBanner').classList.contains('border-l-red-500');
+      const el = document.getElementById('pmWarn');
+      el.textContent = w;
+      el.className = `mt-6 text-base text-center px-6 ${danger ? 'text-red-500 font-bold' : 'text-slate-600'}`;
+    }
+
+    // The wake lock is dropped whenever the page is hidden: take it back on return and log the unmonitored time
+    document.addEventListener('visibilitychange', async () => {
+      if (!state.running) return;
+      if (document.hidden) { hiddenAt = Date.now(); return; }
+      if (alwaysOn || state.mode === 'live') await acquireWakeLock();
+      if (!hiddenAt) return;
+      const sec = Math.round((Date.now() - hiddenAt) / 1000);
+      hiddenAt = null;
+      if (sec < 5) return;
+      coach.stats.gapSec += sec;
+      logRashEvent('Monitoring Gap (screen locked / app left)', `${sec} s not monitored`, 'medium', 0, 'info', 0);
+      showToast(`⚠️ ${sec} s were not monitored — keep the app open (Pocket mode), don’t press the side button`, 'warn');
+      speak('Monitoring resumed.', 'resume', 0);
+    });
 
     // =========================================================================
     // 16. SELF-TESTS (run on load; silent unless an assertion fails — see console)

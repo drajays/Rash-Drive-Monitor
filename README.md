@@ -13,6 +13,7 @@ Passenger-side driver safety monitor for families and children travelling with a
 - **Drowsiness detection**: speed sag without braking, steering jerk after a calm spell, lane drift (with late-night / 2 h+ context)
 - **Monthly salary & safety evaluation**: base salary is never cut; penalties reduce only the ₹1,000 safety incentive, and only if the driver fails to improve (first bad month = warning; +5 points = cut waived)
 - **Change-of-driver advice** after repeated life-threatening driving (3 critical trips in 30 days, or score < 55 two months running)
+- **🛡️ Always-On Monitoring**: one tap asks all permissions, keeps the screen awake until Stop, dark battery-saving Pocket screen; any unmonitored time (screen locked) is logged in the trip report. iOS pauses all web apps when locked — don't press the side button
 - **⟳ Update** button + automatic update check, so the installed app stays in sync (trips & drivers are kept)
 - Map: free OpenStreetMap tiles (no API key)
 - Trip report card with suggestions, share, JSON/CSV export, local history, offline shell
